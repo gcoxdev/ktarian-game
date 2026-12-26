@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { coneParameterRules, validateConeConfig } from '../cone-config.mjs';
+import { coneParameterRules, motionLimits, validateConeConfig } from '../cone-config.mjs';
 
 const config = JSON.parse(await readFile(new URL('../cone-types.json', import.meta.url)));
 const schema = JSON.parse(await readFile(new URL('../cone-types.schema.json', import.meta.url)));
@@ -53,5 +53,29 @@ test('editor schema and runtime ranges agree', () => {
   for (const [key, [min, max]] of Object.entries(coneParameterRules)) {
     assert.equal(schema.properties.coneTypes.items.properties[key].minimum, min, key);
     assert.equal(schema.properties.coneTypes.items.properties[key].maximum, max, key);
+  }
+});
+
+test('motion controls are optional, independent and validated on import', () => {
+  const old = { ...first };
+  delete old.motion;
+  const draft = { ...first, name: 'Draft', motion: { flow: 0, flex: 160 } };
+  const result = validateConeConfig({ coneTypes: [old, null, draft] }, { legacyMotion: true });
+  assert.deepEqual(result.profiles[0].motion, { flex: 10, waves: 30, flow: 20 });
+  assert.deepEqual(result.profiles[1].motion, { flex: 10, waves: 30, flow: 0 });
+  assert.deepEqual(result.sources, [old, draft]);
+  for (const motion of [null, [], { flow: 161 }, { waves: -1 }, { flex: '1' }, { typo: 40 }]) {
+    assert.throws(() => validateConeConfig({ coneTypes: [{ ...first, motion }] }), /motion/);
+  }
+});
+
+test('the schema and game enforce the new motion ceilings in the old units', () => {
+  for (const [key, max] of Object.entries(motionLimits)) {
+    const rule = schema.properties.coneTypes.items.properties.motion.properties[key];
+    assert.equal(rule.maximum, max);
+    assert.equal(rule.default, max);
+    const input = { coneTypes: [{ ...first, motion: { [key]: max + 1 } }] };
+    assert.throws(() => validateConeConfig(input), /motion/);
+    assert.equal(validateConeConfig(input, { legacyMotion: true }).profiles[0].motion[key], max);
   }
 });

@@ -16,7 +16,12 @@
       "BH": 40,
       "BA": 35,
       "BO": 0,
-      "OR-B": true
+      "OR-B": true,
+      "motion": {
+        "flex": 8,
+        "waves": 20,
+        "flow": 16
+      }
     },
     {
       "name": "Type 2",
@@ -32,7 +37,12 @@
       "BH": 40,
       "BA": 35,
       "BO": 0,
-      "OR-B": true
+      "OR-B": true,
+      "motion": {
+        "flex": 6,
+        "waves": 14,
+        "flow": 11
+      }
     },
     {
       "name": "Type 3",
@@ -48,7 +58,12 @@
       "BH": 40,
       "BA": 35,
       "BO": 0,
-      "OR-B": true
+      "OR-B": true,
+      "motion": {
+        "flex": 10,
+        "waves": 28,
+        "flow": 18
+      }
     },
     {
       "name": "Type 4",
@@ -64,7 +79,12 @@
       "BH": 40,
       "BA": 35,
       "BO": 0,
-      "OR-B": true
+      "OR-B": true,
+      "motion": {
+        "flex": 9,
+        "waves": 21,
+        "flow": 14
+      }
     },
     {
       "name": "Type 5",
@@ -80,7 +100,12 @@
       "BH": 40,
       "BA": 35,
       "BO": 0,
-      "OR-B": true
+      "OR-B": true,
+      "motion": {
+        "flex": 6,
+        "waves": 26,
+        "flow": 10
+      }
     },
     {
       "name": "Type 6",
@@ -96,7 +121,12 @@
       "BH": 20,
       "BA": 35,
       "BO": 0,
-      "OR-B": false
+      "OR-B": false,
+      "motion": {
+        "flex": 7,
+        "waves": 18,
+        "flow": 19
+      }
     },
     {
       "name": "Type 7",
@@ -112,7 +142,12 @@
       "BH": 0,
       "BA": 0,
       "BO": 0,
-      "OR-B": false
+      "OR-B": false,
+      "motion": {
+        "flex": 4,
+        "waves": 30,
+        "flow": 14
+      }
     },
     {
       "name": "Type 8",
@@ -128,7 +163,12 @@
       "BH": 50,
       "BA": 30,
       "BO": 0,
-      "OR-B": true
+      "OR-B": true,
+      "motion": {
+        "flex": 10,
+        "waves": 27,
+        "flow": 20
+      }
     },
     {
       "name": "Type 9",
@@ -144,7 +184,12 @@
       "BH": 0,
       "BA": 0,
       "BO": 0,
-      "OR-B": true
+      "OR-B": true,
+      "motion": {
+        "flex": 6,
+        "waves": 10,
+        "flow": 8
+      }
     },
     {
       "name": "Type 10",
@@ -160,7 +205,12 @@
       "BH": 40,
       "BA": 45,
       "BO": 0,
-      "OR-B": false
+      "OR-B": false,
+      "motion": {
+        "flex": 8,
+        "waves": 24,
+        "flow": 13
+      }
     }
   ]
 }

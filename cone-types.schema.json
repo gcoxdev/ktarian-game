@@ -118,6 +118,34 @@
           "OR-B": {
             "type": "boolean",
             "description": "Whether the mouth rotates with the upper-body bend. False preserves the base mouth orientation during bending."
+          },
+          "motion": {
+            "type": "object",
+            "description": "Independent animation strengths in percent. Omitted values default to 100.",
+            "additionalProperties": false,
+            "properties": {
+              "flex": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 10,
+                "default": 10,
+                "description": "Traveling stem bends"
+              },
+              "waves": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 30,
+                "default": 30,
+                "description": "Wall ripples and flare"
+              },
+              "flow": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 20,
+                "default": 20,
+                "description": "White surface patches"
+              }
+            }
           }
         }
       }

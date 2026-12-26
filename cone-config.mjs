@@ -5,10 +5,16 @@ export const coneParameterRules = {
   OC: [0, 100], OR: [0, 90], 'OR-Y': [-90, 90],
   BH: [0, 95], BA: [0, 90], BO: [-180, 180]
 };
+export const motionLimits = { flex: 10, waves: 30, flow: 20 };
 
 export function normalizeConeShapeProfile(source) {
+  // Imported v1 presets could use up to 160%. Cap them in the original units.
+  const motion = {};
+  for (const [key, max] of Object.entries(motionLimits)) {
+    motion[key] = Math.min(source.motion?.[key] ?? max, max);
+  }
   return {
-    name: source.name.trim(),
+    name: source.name.trim(), motion,
     s1r: source['S1-R'] / 100, s1h: source['S1-H'] / 100,
     s2r: source['S2-R'] / 100, s2h: source['S2-H'] / 100,
     s3r: source['S3-R'] / 100, s3er: source['S3-ER'],
@@ -17,7 +23,7 @@ export function normalizeConeShapeProfile(source) {
   };
 }
 
-export function validateConeConfig(config) {
+export function validateConeConfig(config, { legacyMotion = false } = {}) {
   if (!config || typeof config !== 'object' || Array.isArray(config)) {
     throw new Error('Configuration must be an object.');
   }
@@ -28,9 +34,10 @@ export function validateConeConfig(config) {
     throw new Error('coneTypes must be a non-empty array.');
   }
   const profiles = [];
+  const sources = [];
   const errors = [];
   const names = new Set();
-  const keys = new Set(['name', 'OR-B', ...Object.keys(coneParameterRules)]);
+  const keys = new Set(['name', 'OR-B', 'motion', ...Object.keys(coneParameterRules)]);
   config.coneTypes.forEach((source, index) => {
     const issues = [];
     if (!source || typeof source !== 'object' || Array.isArray(source)) {
@@ -43,6 +50,19 @@ export function validateConeConfig(config) {
     Object.keys(source).forEach(key => {
       if (!keys.has(key)) issues.push(`unknown parameter ${key}`);
     });
+    if (source.motion !== undefined) {
+      if (!source.motion || typeof source.motion !== 'object' || Array.isArray(source.motion)) {
+        issues.push('motion must be an object');
+      } else {
+        for (const [key, value] of Object.entries(source.motion)) {
+          const max = legacyMotion ? 160 : motionLimits[key];
+          if (!Object.hasOwn(motionLimits, key)) issues.push(`unknown motion control ${key}`);
+          else if (!Number.isFinite(value) || value < 0 || value > max) {
+            issues.push(`motion.${key} must be a percentage from 0 to ${max}`);
+          }
+        }
+      }
+    }
     for (const [key, [min, max]] of Object.entries(coneParameterRules)) {
       const value = source[key];
       if (typeof value !== 'number' || !Number.isFinite(value) || value < min || value > max) {
@@ -58,8 +78,9 @@ export function validateConeConfig(config) {
     else {
       names.add(name);
       profiles.push(normalizeConeShapeProfile(source));
+      sources.push(source);
     }
   });
   if (!profiles.length) throw new Error(`No valid cone profiles. ${errors.join(' ')}`);
-  return { profiles, errors };
+  return { profiles, sources, errors };
 }
