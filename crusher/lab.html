@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Crusher’s Quarters · Scene Lab</title>
+<!-- fonts -->
+<style>
+<!-- styles -->
+:root{--peach:#ffb396;--muted:#bcb6c7;--surface:#211f2b;--border:#3b3849;--ink:#14131d}
+.brand{font-size:16px;letter-spacing:.03em;gap:11px}
+#load{position:absolute;inset:0;display:grid;place-items:center;background:#1c1928;letter-spacing:.04em;color:#e4dbe4;z-index:3}
+#position{margin-bottom:9px}
+#zone{color:#e2dfe9}
+#map{display:block;width:100%;margin-top:3px;cursor:crosshair}
+#doors{margin-top:11px}
+#doors button{background:none;border:0;padding:0;height:31px;color:#e8e1e9;font-weight:500;width:100%;justify-content:space-between}
+#doors button:hover{color:var(--peach)}
+#doors button span{display:flex;align-items:center;gap:9px;color:var(--muted);font-size:14px}
+#doors button span:after{content:"";border-radius:20px;width:27px;height:15px;background:radial-gradient(circle at 7px 50%,#ddd7df 4px,transparent 5px),#514e5e}
+#doors [aria-pressed=true] span{color:var(--peach)}
+#doors [aria-pressed=true] span:after{background:radial-gradient(circle at 20px 50%,#53342f 4px,transparent 5px),var(--peach)}
+#visible{display:flex;gap:8px;align-items:center;margin-top:22px}
+#visible input{accent-color:var(--peach)}
+#navHelp{font-weight:500}
+#reference{width:min(49%,460px)}
+#reference.left{left:12px;right:auto}
+#reference #swap{left:6px;right:auto}
+#reference .row{padding:5px;gap:4px}
+#reference .row>*{position:static;height:30px;padding:0 8px;font-size:14px}
+#reference select{min-width:0;flex:1;padding:0 4px}
+#stage.plan #view{cursor:crosshair}
+#stage.tour #view{cursor:default}
+#stage.plan{background-color:#1a1822;background-image:linear-gradient(#a99adb0a 1px,transparent 1px),linear-gradient(90deg,#a99adb0a 1px,transparent 1px),radial-gradient(ellipse,#383347,transparent 76%);background-size:24px 24px,24px 24px,100% 100%}
+#planLabels{position:absolute;inset:0;pointer-events:none}
+#planLabels span{position:absolute;transform:translate(-50%,-50%);font-size:clamp(11px,1.2vw,16px);color:#ece6f5;white-space:nowrap}
+#planLabels .doorTag{color:#ffb396;font-size:13px}
+.plan #navHelp{display:block}
+@media(max-width:640px){#planLabels span{font-size:10px}#planLabels span:nth-child(2){margin-top:-12px}#planLabels span:nth-child(4){margin-top:-12px}#planLabels .doorTag{font-size:10px}.plan #navHelp{left:6px;bottom:6px;font-size:13px}}
+body.focus #stage.tour #navHelp{display:none}
+#time{flex:1}
+#item{font-size:15px;padding:0 9px}
+@media(min-width:1100px){main{grid-template-columns:minmax(0,1fr) 306px}}
+@media(max-width:1140px){.brand small{display:none}}
+@media(max-width:920px){.brand{font-size:14px;gap:6px}.actions button,header nav button{padding:0 8px}}
+@media(max-width:800px){#position{max-width:380px;margin-inline:auto}header{min-height:unset}#stage{min-height:46svh;height:49svh}.brand{font-size:13px}.actions svg{display:none}#reference{width:66%;right:7px;top:52px}#reference img{max-height:29svh}.shot{width:124px}.actions{gap:5px}}
+@media(max-width:480px){#location{font-size:13px;padding:8px}#bearing{display:none}.brand{font-size:12px}.brand svg{width:24px;height:33px}header{padding:8px;gap:5px}.actions button{height:34px;padding:0 7px;font-size:13px}#movement{bottom:7px;right:8px}}
+@media(max-width:350px){.brand svg{display:none}.brand{font-size:11px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <svg viewBox="0 0 44 42" aria-hidden="true" fill="none" stroke="var(--peach)" stroke-width="2.4">
+      <path d="M5 13a6 6 0 0 1 12 0l1 17a4.5 4.5 0 0 1-9 1ZM26 17l-1 13a4.5 4.5 0 0 0 9 1l2-11"/>
+      <path stroke="none" fill="var(--peach)" d="M33 1q1 9 10 10-9 1-10 10-1-9-10-10 9-1 10-10"/>
+      <circle cx="12" cy="16" r=".8" fill="var(--peach)"/>
+    </svg>
+    Crusher’s Quarters <small>SCENE LAB</small>
+  </div>
+  <nav id="modes" aria-label="Workspace">
+    <button data-mode="walk" aria-pressed="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m16 8-2 6-6 2 2-6z"/></svg>Explore</button>
+    <button data-mode="plan" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 3h18v18H3zM10 3v10M10 18v3M15 11h6"/></svg>Floor plan</button>
+    <button data-mode="tour" aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m10 8 6 4-6 4z"/></svg>Tour</button>
+  </nav>
+  <div class="row actions">
+    <button id="open"><svg viewBox="0 0 24 24"><path d="M3 19V5h7l2 3h9v3H6zm0 0h16l3-8"/></svg>Open</button>
+    <button id="save" class="primary"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M3 15v5h18v-5"/></svg>Save layout</button>
+  </div>
+</header>
+<main>
+  <article>
+    <div id="stage">
+      <canvas id="view" tabindex="0" aria-label="3D view. Drag to look around. W A S D to move, Q and E for height."></canvas>
+      <div id="load" role="status">Preparing quarters…</div>
+      <div id="planLabels" hidden></div>
+      <div class="tag" id="location">
+        <svg id="compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 5 8 17l4-3 4 3z" fill="currentColor"/></svg>
+        <span id="name"></span><span id="bearing"></span>
+      </div>
+      <div id="tools" class="row">
+        <button class="icon" id="compare" title="Compare a reference image" aria-label="Compare a reference image"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m4 19 5-5 3 3 5-6 4 5"/></svg></button>
+        <button class="icon" id="focus" title="Expand view (F)" aria-label="Expand view"><svg viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></svg></button>
+      </div>
+      <figure id="reference" hidden><img alt="Local reference image">
+        <button id="swap" class="icon" title="Move reference to the other side" aria-label="Move reference to the other side">↔</button>
+        <button id="remove" class="icon" aria-label="Remove reference">×</button>
+        <div class="row"><button id="refBack" aria-label="Previous still">‹</button><select id="still" aria-label="Reference still"></select><button id="refNext" aria-label="Next still">›</button>
+        <button id="browse">Browse</button></div></figure>
+      <div id="movement">
+        <button data-key="w" aria-label="Forward">↑</button><button data-key="a" aria-label="Strafe left">←</button>
+        <button data-key="s" aria-label="Back">↓</button><button data-key="d" aria-label="Strafe right">→</button>
+      </div>
+      <div id="navHelp"></div>
+    </div>
+    <div id="cameras">
+      <div class="row between" id="stripHead"><h2>Camera views</h2><div class="row"><span id="count"></span>
+        <button id="prev" aria-label="Previous camera" class="icon">‹</button><button id="next" aria-label="Next camera" class="icon">›</button>
+      </div></div>
+      <div id="filmstrip"></div>
+    </div>
+    <div class="row" id="transport" hidden>
+      <button class="primary" id="play">Play</button><button class="icon" id="rewind" title="Restart" aria-label="Restart">↺</button>
+      <input id="time" type="range" min="0" step=".01" value="0" aria-label="Tour time in seconds"><output id="elapsed"></output>
+    </div>
+  </article>
+
+  <aside>
+    <div id="position">
+      <div class="row between"><h2 id="zone">Living room</h2><button class="text" id="jump">Floor plan ↗</button></div>
+      <canvas id="map" width="780" height="318" aria-label="Map of quarters. Click to move."></canvas>
+    </div>
+    <nav id="edit" aria-label="Editing tools"><button aria-pressed="true">Scene</button><button aria-pressed="false">Objects</button></nav>
+    <div id="sceneTab">
+      <section>
+        <div class="row between"><h1>Lighting</h1><div class="row">
+          <button class="text" id="dimRoom">Dim</button>
+          <button class="text" id="resetRoom">Reset</button>
+        </div></div>
+        <div id="roomSliders"></div>
+      </section>
+      <section>
+        <div class="row between"><h1>Doors</h1><button class="text" id="resetDoors">Reset</button></div>
+        <div id="doors"></div>
+      </section>
+      <section id="cameraSection">
+        <div class="row between"><h1>Camera</h1><button id="resetCam" class="text">Recenter</button></div>
+        <div id="camSliders"></div>
+        <p>Click a furnishing to edit it. Click the map to move between rooms.</p>
+      </section>
+      <section id="planSection" hidden>
+        <h1>Room layout</h1>
+        <p>Select a spot on the floor to explore from there. Choose Objects to drag furniture from above.</p>
+        <p>The windows face up on this plan. The image button shows the original sketch.</p>
+      </section>
+    </div>
+    <div id="objectTab" hidden>
+      <section>
+        <div class="row between"><h1>Placement</h1><button class="text" id="resetObj">Reset object</button></div>
+        <select id="item" aria-label="Selected object"></select>
+        <div id="objSliders"></div>
+        <label id="visible"><input type="checkbox" id="hidden">Hide object</label>
+        <p id="placementHelp">Positions are relative to the original layout. Right and inboard run across and down the floor plan.</p>
+      </section>
+    </div>
+  </aside>
+</main>
+<input hidden type="file" id="layout" accept="application/json,.json">
+<input hidden type="file" id="picture" accept="image/*">
+<div id="toast" role="status" hidden></div>
+
+<!-- three -->
+<script type="module">
+<!-- code -->
+</script>
+</body>
+</html>

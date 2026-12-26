@@ -32,7 +32,8 @@ export function embedSources(html) {
 
 export function inlineModules(modules, directory = '') {
   return modules.map(file => {
-    const source = read(directory + file).replace(/^import .* from '\.\/(.*)';\n/gm, (line, name) => {
+    const source = read(directory + file).replace(/^import .* from '(\.\.?\/.*)';\n/gm, (line, path) => {
+      const name = path.replace(/^\.\//, '');
       if (!modules.includes(name)) throw new Error('Unknown module ' + name);
       return '';
     });

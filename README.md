@@ -72,6 +72,59 @@ The **Terrace steps**, **Pillar plant** and **Southeast niche** cameras show the
 
 North points along −Z and east along +X. The dimensions, furnishings, dusk landscape and concealed areas are visual estimates based on the supplied images. The camera can move through furniture for close inspection. All geometry and textile patterns are generated locally.
 
+## Crusher’s quarters
+
+Double-click [`crusher-lab.html`](crusher-lab.html) to explore the quarters offline. The lab opens by the angled main entrance facing the living-room windows. On the left, the one-window sitting room leads to Bedroom 1. On the right, the opening beside the curved cabinet leads through Bedroom 2 to the bathroom. Each bedroom has two windows and an angled wall with an oval grille.
+
+![Five connected rooms in the interactive floor plan, from Bedroom 1 on the left to the bathroom on the right](docs/images/crusher-plan.png)
+
+[Bedroom 1](docs/images/crusher-bedroom.png) · [Sitting room](docs/images/crusher-sitting.png) · [Main windows](docs/images/crusher-living.png) · [Entrance and cabinet](docs/images/crusher-entrance.png) · [Bedroom 2](docs/images/crusher-bedroom2.png) · [Bathroom doorway](docs/images/crusher-bathroom.png) · [Sonic shower](docs/images/crusher-shower.png)
+
+- Drag to look around. Move with **WASD**, the arrow keys or the on-screen arrows. Use **Q** and **E** to lower or raise the camera. **F** expands the view and **Esc** restores the panels.
+- Pick one of 30 camera views or choose **Tour** for a 68-second walkthrough of all five rooms. Scrub the timeline and choose **Explore** to take over from there.
+- Choose [Chair view](docs/images/crusher-seated.png) to look out at the stars from the living-room desk. To try another angle, edit **Living · High-backed chair** under **Objects**, then select **Chair view** again. [Desk terminal](docs/images/crusher-desk.png) looks down over the chair back at the keyboard.
+- Compare **Bed windows** and **Bedroom 2** for mirrored views from the foot of each bed. [Bed surround](docs/images/crusher-bed-surround.png) shows the curved wall meeting the doorway stud. [Bedroom exit](docs/images/crusher-exit.png) shows the spacing around the door. [Ceiling](docs/images/crusher-ceiling.png) looks up into the recessed panel.
+- [Chair and table](docs/images/crusher-chair.png) shows the armless grey seat in the sitting room. Use [Second door](docs/images/crusher-console.png), [Writing desk](docs/images/crusher-writing-desk.png) and [Corner cabinet](docs/images/crusher-cabinet.png) to inspect the furniture along the two recessed entrance walls.
+- [Terminal](docs/images/crusher-terminal.png) shows Bedroom 1’s thin writing surface, central support, glass vase and the new vertical trim on the right. [Wardrobe](docs/images/crusher-wardrobe.png) and [Recliner](docs/images/crusher-recliner.png) show the two sides of the first bedroom’s reading corner. [Louver detail](docs/images/crusher-louver.png) shows the same stepped molding and trapezoidal fittings as the doors. [Shower ceiling](docs/images/crusher-shower-ceiling.png) looks up at the flat emitter panel from inside the shower.
+- The image button shows the closest still in **Explore** or the layout sketch in **Floor plan**. Use the arrows to browse all 35 local references, including the other quarters used for scale. Keep the `reference/` folder beside the lab for this feature or select an image with **Browse**. The model works without the pictures.
+- In **Scene**, choose **Dim** for lighting closer to the darker stills. **Reset** returns both interior and window lights to 25%. The two entrances open onto short sections of corridor. The wardrobe stays open and the shower screen slides independently.
+- In **Floor plan**, click a spot to go there. Choose **Objects** to drag furniture instead. You can also click a furnishing in **Explore** to adjust its placement, rotation, size or visibility.
+- **Save layout** downloads the camera, lights, door positions and object settings as JSON. **Open** restores them. Changes stay in the lab and leave the playable game untouched.
+
+The five-room arrangement follows `crusher-layout.png`. Estimated widths between wall centers are 2.78 m for each bedroom, 2.54 m for the sitting room and 3.80 m for the main room. The bathroom measures 6 feet (1.83 m) between finished walls. The model uses 0.97 × 1.91 m twin mattresses, 0.82 m doorways and a matching wardrobe opening. The first bedroom has 31 cm of wall on either side of the doorway and the same clearance above it. This sets the ceiling rim at 2.386 m throughout the quarters. The solid panels sit two feet above their rims.
+
+The seven windows and the bathroom wall follow the ship’s hull at an estimated 31.5° above the floor. All windows start 1.12 m above the floor, about 13 cm above the sofa backs. The light panels have level bases and follow the slope on one side and the curved wall on the other.
+
+The [vanity](docs/images/crusher-vanity.png) sits in a 92 cm wide recess across from the bedroom doorway. A foot of wall separates the opening from the inside corner. The counter sits flush with the wall halfway up the opening, beneath a nearly square mirror. Two deep drawers span the bottom, two rows of smaller drawers sit above them and a single top drawer fits beside the basin. Choose [Bathroom](docs/images/crusher-sconce.png) to see the broad triangular face of the inverted pyramid light.
+
+The partition wraps around the 3-foot-diameter shower and continues up to the sloping ceiling behind the [toilet](docs/images/crusher-head.png). The tray and bowl share a centerline, with the front edge of the bowl a foot behind the shower entrance. Inside the shower, the rear lining curves inward to clear the hull, leaving a flat ceiling about 2 m above the tray. Toggle **Shower screen** to see the curved panels [close across the opening](docs/images/crusher-shower-closed.png). The [floor plan source](crusher/plan.mjs) defines the slope and fixture positions.
+
+The [Stage 8 plan](https://forgottentrek.com/the-next-generation/designing-the-next-generation-bridge/images/Stage-8-floor-plan.jpg) informed the hull curve. The **Entrance** camera lines up the chair, plate and bathroom mirror with `crusher-room10-entrance.png`. Older saved layouts still load. Their camera positions are limited to the new walls and the former wardrobe switch is ignored.
+
+The shower and toilet are interpretations. A [crew quarters shot from “In Theory”](https://www.ex-astris-scientia.org/observations/intheory.htm) suggested the shower’s curved screen. A [wall-mounted seat seen in Star Trek V](https://scifi.stackexchange.com/questions/140569/why-were-they-not-allowed-to-use-this-seat-on-the-enterprise-while-in-a-spacedoc) suggested the recessed toilet. Neither source establishes the fixtures in Crusher’s quarters.
+
+## Picard’s ready room
+
+Open [`picard-lab.html`](picard-lab.html) offline and choose **Play handoff**. Look around the room from the desk chair, swivel to the [mineral shelf](docs/images/picard-shelf.png) and [pick up the headset](docs/images/picard-pickup.png). Once the chair faces the [bridge door](docs/images/picard-chair.png), the headset comes up and the beams fire. The 18.8-second sequence leads into a playable [level 32 practice round](docs/images/picard-game.png). Practice scores stay off the leaderboard. The main game still follows its original schedule. The [scene plan](docs/scene-plan.md) covers the proposed level boundaries.
+
+![The rebuilt ready room from the bridge entrance](docs/images/picard-office.png)
+
+- In **Explore**, select a camera, drag to look around, walk with **WASD**, and use **Q** and **E** for height. **F** expands the view. Click a spot on the [floor plan](docs/images/picard-plan.png) to move there.
+- The **Panorama views** buttons render the model in all directions from five positions estimated from the linked images. Select a number, then click anywhere in the panorama to face that way. **Exit 360°** restores the previous view. The lab works without the external images.
+- Choose **Handoff** to scrub, pause or jump to a particular moment. **Blink**, **Fade** and **Cut** replay the switch from your last Explore view. The lab uses another angle in the office as a stand-in for the outgoing room.
+- **Play view** holds on the final frame without the board. Use **Skip to game** to start practice immediately and **Return to handoff** to leave the board. Replaying the sequence starts a fresh practice round.
+- Adjust the room and strip lighting or slide the bridge door open. Turn off **Desk reflections** on slower devices.
+
+The five [Star Trek Panorama](https://mijofr.github.io/st-panorama/) views informed the room outline, furniture positions and lighting. I estimated the layout from shared landmarks, assuming a bridge doorway about 97 cm wide. The [illustrated plan](https://www.ex-astris-scientia.org/gallery/stmagazine/ed-readyroom.jpg) informed the desk supports and chair arrangement. The display props, wall art and geometry are locally drawn approximations.
+
+| Reference | Position | Details to compare |
+| --- | --- | --- |
+| [00](https://mijofr.github.io/st-panorama/panorama-assets/panoramas/ENTD_READYROOM_00.webp) | [Entrance](docs/images/picard-panorama.png) | Rounded return wall, visitor chairs and curved ceiling strips |
+| [01](https://mijofr.github.io/st-panorama/panorama-assets/panoramas/ENTD_READYROOM_01.webp) | From the sofa | Desk return and the curved mineral shelf behind the chair |
+| [02](https://mijofr.github.io/st-panorama/panorama-assets/panoramas/ENTD_READYROOM_02.webp) | [Across the desk](docs/images/picard-desk.png) | Gold display model, open alcove, circular aquarium and tall window |
+| [03](https://mijofr.github.io/st-panorama/panorama-assets/panoramas/ENTD_READYROOM_03.webp) | [Lounge](docs/images/picard-lounge.png) | Sofa, space painting, bust, glass cabinets and illuminated book |
+| [04](https://mijofr.github.io/st-panorama/panorama-assets/panoramas/ENTD_READYROOM_04.webp) | Desk chair | Terminal to the left, orange file holder to the right and bridge door ahead |
+
 ## Turbolift
 
 ![View from inside the turbolift toward the recessed doors and deck controls](docs/images/turbolift.png)
@@ -108,6 +161,18 @@ The door signs and route follow [the episode's deck 11 and 36 shots](https://www
 | `risa/terrace.mjs` | Terraces, parasol, outdoor seating, palms and twilight panorama |
 | `risa/headset.mjs` | Reusable headset model, emitters and beam effects |
 | `scripts/embed-risa.mjs` | Packages Risa with the local game, Three.js bundle and fonts |
+| `crusher-lab.html` | Generated standalone quarters workspace |
+| `crusher/lab.html`, `crusher/lab.mjs` | Quarters controls, reference viewer and layout editor |
+| `crusher/plan.mjs` | Room dimensions, navigation, camera presets, tour and layout validation |
+| `crusher/interior.mjs`, `crusher/furnishings.mjs`, `crusher/studio.mjs` | Quarters architecture, lighting, objects, materials and modeling helpers |
+| `crusher/bathroom.mjs` | Vanity, mirror reflection, shower screen and bathroom fixtures |
+| `scripts/embed-crusher.mjs` | Packages the quarters workspace for offline use |
+| `picard-lab.html`, `scripts/embed-picard.mjs` | Standalone ready room and its packaging script |
+| `picard/lab.html`, `picard/lab.mjs` | Ready-room cameras, controls and transition preview |
+| `picard/plan.mjs`, `picard/shell.mjs`, `picard/room.mjs`, `picard/decor.mjs` | Layout, pickup timing, architecture, furniture and props |
+| `picard/panorama.mjs` | Camera positions and cylindrical projection for 360° comparison |
+| `scene-lab/studio.mjs` | Modeling, texture and material helpers shared by the quarters and ready room |
+| `scene-lab/workspace.css`, `scripts/scene-lab.mjs` | Styles and local asset loading shared by the scene labs |
 | `scripts/embed.mjs` | Updates marked sections of the playable HTML |
 | `assets/` | Local font source |
 | `tests/` | Configuration, motion, packaging and lifecycle checks |
@@ -119,10 +184,16 @@ Edit the game and lab interface directly in `index.html` outside the generated s
 ```sh
 node scripts/embed.mjs
 node scripts/embed-risa.mjs
+node scripts/embed-crusher.mjs
+node scripts/embed-picard.mjs
 node --test tests/*.test.mjs
 ```
 
-For changes confined to `risa/lab.html` or `risa/lab.mjs`, run just `node scripts/embed-risa.mjs`. For shared Risa models, motion and camera changes, run both scripts in the order shown above. The second script reads `index.html` to refresh the playable copy in the lab.
+For changes confined to `risa/lab.html` or `risa/lab.mjs`, run just `node scripts/embed-risa.mjs`. For shared Risa models, motion and camera changes, run `node scripts/embed.mjs` first so the Risa lab gets the updated playable game.
+
+For changes confined to `crusher/` or `picard/`, run the corresponding lab build script. Rebuild all three scene labs after editing the shared workspace styles or refreshing the embedded Three.js library or fonts.
+
+For edits to `scene-lab/studio.mjs`, rebuild both the quarters and ready room. Rebuild Risa and the ready room whenever the playable file changes. Both carry an offline copy of its board.
 
 For optional browser checks, pass the directory containing a Playwright installation to [`scripts/check-game.mjs`](scripts/check-game.mjs). It opens a temporary copy offline in Chromium with its own storage. The checks cover saved settings and records, competing input, the lift shortcut and simultaneous misses. Add `--playthrough` to aim automatically through level 47 and verify the score and background after each level.
 

@@ -5028,6 +5028,9 @@
 
     // A host can supply the scenery and play the board as a transparent layer.
     const gameLayer = document.documentElement.hasAttribute('data-game-layer');
+    // A lab can start mid-game for practice without recording scores.
+    const previewLevel = gameLayer ? Number(window.frameElement?.dataset.previewLevel) : 1;
+    const startLevel = Number.isInteger(previewLevel) && previewLevel > 1 && previewLevel < 47 ? previewLevel : 1;
     const preview = {
       active: new URLSearchParams(location.search).get('preview') === 'cones',
       lift: new URLSearchParams(location.search).get('preview') === 'lift',
@@ -7721,7 +7724,9 @@
         : 'Exit game?';
       ui.actionConfirmCopy.textContent = restarting
         ? 'Current level progress and score will be reset.'
-        : 'Current progress will be recorded and the game will close.';
+        : state.scoreEligible
+          ? 'Current progress will be recorded and the game will close.'
+          : 'This practice game will close without saving your score.';
       ui.actionConfirmAccept.textContent = restarting ? 'Restart' : 'Exit';
       ui.actionConfirm.hidden = false;
       ui.actionConfirmCancel.focus();
@@ -7747,14 +7752,14 @@
       state.playing = false;
       clearObjects();
       useSpaceEnvironment();
-      state.level = 1;
+      state.level = startLevel;
       state.score = 0;
       state.tries = 3;
       state.timeRemaining = 90;
       state.timerExpired = false;
       state.displayedTime = 90;
       state.scoreRecorded = false;
-      state.scoreEligible = true;
+      state.scoreEligible = startLevel === 1;
       state.charge = 0;
       state.charging = false;
       updateHUD();
