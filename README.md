@@ -27,16 +27,18 @@ Each level requires as many successful shots as its level number, with up to thr
 
 ![Walkthrough viewer paused at the Ten Forward chess table with the playfield hidden](docs/images/level-walkthroughs.jpg)
 
-Choose **View level walkthroughs** on the title screen, open [walkthroughs.html](walkthroughs.html) beside the game, or use `index.html?preview=scenes`. The viewer cycles through all six visits without affecting your records. Pick a level range or press **1–6** to jump to a visit. Use **Space** to pause, **← / →** to change visits, **Shift + ← / →** to step 0.1 seconds, **R** to replay and **H** to hide the controls. Use the named shots, slider and speed menu to inspect a movement. Turn off **Board** for an unobstructed view, or **Auto-next** to stop after the current scene.
+Open [walkthroughs.html](walkthroughs.html) beside the game or use `index.html?preview=scenes`. The viewer cycles through all six visits without affecting your records. Pick a level range or press **1–6** to jump to a visit. Use **Space** to pause, **← / →** to change visits, **Shift + ← / →** to step 0.1 seconds, **R** to replay and **H** to hide the controls. Use the named shots, slider and speed menu to inspect a movement. Turn off **Board** for an unobstructed view, or **Auto-next** to stop after the current scene.
 
-| Levels | Location | Playing view |
-| --- | --- | --- |
-| 1–12 | Risa | [West bed](docs/images/risa-level-one.png) after the opening |
-| 13–24 | Crusher’s quarters | Starfield through the living room window after touring both wings |
-| 25–36 | Ready room | Seated facing the bridge door after a full left turn |
-| 37–46 | Ten Forward | Play during the walk, then face the far entrance from the chess table |
-| 47 | Turbolift | Inside the cabin between the two walks |
-| 48+ | Main bridge | Walk to the chair. The view tilts toward the ceiling for two seconds after the eyes reopen, then play begins |
+To **play from a scene**, type its two-digit code on the main menu. Press the second digit within 1.8 seconds of the first. The scene starts immediately in Classic mode with its usual entrance. Practice scores stay off the leaderboard.
+
+| Code | Levels | Location | Playing view |
+| --- | --- | --- | --- |
+| `01` | 1–12 | Risa | [West bed](docs/images/risa-level-one.png) after the opening |
+| `13` | 13–24 | Crusher’s quarters | Starfield through the living room window after touring both wings |
+| `25` | 25–36 | Ready room | Seated facing the bridge door after a full left turn |
+| `37` | 37–46 | Ten Forward | Play during the walk, then face the far entrance from the chess table |
+| `47` | 47 | Turbolift | Inside the cabin between the two walks |
+| `48` | 48+ | Main bridge | Walk to the chair. The view tilts toward the ceiling for two seconds after the eyes reopen, then play begins |
 
 A blink separates wearers. **Skip intro** goes to the final playing view. Timed mode pauses during the tours before play, the lift walks and the bridge entrance, including the two seconds after the eyes reopen. See the [shot timings and controls](docs/scene-plan.md) for the routes and direct preview links.
 
@@ -274,7 +276,7 @@ node --test tests/*.test.mjs
 
 For a change limited to a lab’s own interface, run its lab build script. For changes to the game, shared models or walkthroughs, run the complete sequence above. Risa, the ready room and Ten Forward embed their own copy of the playable board. The quarters lab shares the studio, models and bundled assets.
 
-For optional browser checks, pass the directory containing a Playwright installation to [`scripts/check-game.mjs`](scripts/check-game.mjs). It opens a temporary copy offline in Chromium with its own storage. The checks cover saved settings and records, competing input, the lift shortcut, simultaneous misses, timed visits, skips and the bridge struggle. Add `--playthrough` to aim automatically through level 48 and verify the score and location after each level.
+For optional browser checks, pass the directory containing a Playwright installation to [`scripts/check-game.mjs`](scripts/check-game.mjs). It opens a temporary copy offline in Chromium with its own storage. The checks cover saved settings and records, competing input, all six scene shortcuts, the lift exit, simultaneous misses, timed visits, skips and the bridge struggle. Add `--playthrough` to aim automatically through level 48 and verify the score and location after each level.
 
 ```sh
 checks_dir=$(mktemp -d)

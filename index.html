@@ -621,16 +621,6 @@
       text-transform: uppercase;
     }
 
-    .walkthrough-link {
-      display: inline-block;
-      margin-top: 1em;
-      color: #ccc4fa;
-      font: 600 14px Rajdhani, sans-serif;
-      letter-spacing: .06em;
-      text-decoration: none;
-    }
-    .walkthrough-link:hover, .walkthrough-link:focus-visible { color: white; text-decoration: underline; }
-
     .primary--secondary {
       border-color: rgba(145,137,255,.58);
       background: rgba(112,99,255,.08);
@@ -1417,7 +1407,6 @@
           <button class="primary primary--secondary" id="timedButton">Timed mode</button>
         </div>
         <div class="mode-note">Timed mode · start at 90 · hits +3 · misses −5</div>
-        <a class="walkthrough-link" href="?preview=scenes">View level walkthroughs <span aria-hidden="true">→</span></a>
         <div class="cone-config-status" id="coneConfigStatus" hidden></div>
         <div class="panel__foot">Mouse / touch · Space to charge · Esc to disengage</div>
       </div>
@@ -12362,6 +12351,9 @@
     // Standalone play creates the room only after leaving the title screen.
     let risa = null;
     let journey = null, handoff = null;
+    function inOpening() {
+      return risa?.touring || (journey && !journey.live);
+    }
     function eyesHeld() {
       return journey && (!journey.live || entryBlink(journey.time)>0);
     }
@@ -12381,8 +12373,10 @@
     function enterVisit(visit) {
       clearObjects();
       useSpaceEnvironment();
+      state.transitioning = true;
       state.levelHits = 0;
       state.levelQuota = state.level;
+      state.levelConesIssued = 0;
       updateHUD();
       if (visit.id === 'lift') {
         startLiftTransition('entry');
@@ -14759,16 +14753,18 @@
 
     function closeActionConfirmation({ restoreFocus = true } = {}) {
       state.confirmationOpen = false;
+      // A hidden dialog can keep focus until the next paint and swallow Space.
+      if (ui.actionConfirm.contains(document.activeElement)) document.activeElement.blur();
       ui.actionConfirm.hidden = true;
       pendingGameAction = null;
       if (restoreFocus) confirmationReturnFocus?.focus();
       confirmationReturnFocus = null;
     }
 
-    function requestActionConfirmation(action, sourceButton) {
+    function requestActionConfirmation(action, returnFocus = document.activeElement) {
       if (!state.started || state.confirmationOpen) return;
       pendingGameAction = action;
-      confirmationReturnFocus = sourceButton;
+      confirmationReturnFocus = returnFocus;
       state.confirmationOpen = true;
       setSettingsOpen(false);
       const restarting = action === 'restart';
@@ -14798,23 +14794,27 @@
     }
 
     let resetRequest = 0;
-    function resetGame(tour = false) {
+    function resetGame({ tour = false, practice = null } = {}) {
       resetRequest++;
       ui.burst.classList.remove('active');
       ui.chrome.inert = false;
       state.playing = false;
-      clearObjects();
-      useSpaceEnvironment();
-      state.level = startLevel;
+      state.level = practice?.level ?? startLevel;
       state.score = 0;
       state.tries = 3;
       state.timeRemaining = 90;
       state.timerExpired = false;
       state.displayedTime = 90;
       state.scoreRecorded = false;
-      state.scoreEligible = startLevel === 1;
-      state.charge = 0;
-      state.charging = false;
+      state.scoreEligible = startLevel === 1 && !practice;
+      // Enter through the same doors, camera path and play timing as a level change.
+      if (practice && practice.id !== 'risa') {
+        state.playing = true;
+        enterVisit(practice);
+        return;
+      }
+      clearObjects();
+      useSpaceEnvironment();
       updateHUD();
       if (state.started) {
         const touring = tour && !gameLayer && !prefersReducedMotion.matches;
@@ -14828,7 +14828,8 @@
       }
     }
 
-    function startGame(mode = 'classic', tour = false) {
+    function startGame(mode = 'classic', options = {}) {
+      codePrefix = '';
       state.mode = mode;
       state.started = true;
       setSettingsOpen(false);
@@ -14836,39 +14837,8 @@
       document.body.classList.remove('home-active');
       ui.startOverlay.hidden = true;
       ui.endOverlay.hidden = true;
-      tone(105, .75, 'sine', .04, 230);
-      resetGame(tour);
-    }
-
-    function startLevel47Shortcut() {
-      resetRequest++;
-      state.playing = false;
-      clearObjects();
-      useSpaceEnvironment();
-      state.mode = 'classic';
-      state.started = true;
-      state.playing = true;
-      state.level = 47;
-      state.score = 0;
-      state.tries = 3;
-      state.timeRemaining = 90;
-      state.timerExpired = false;
-      state.displayedTime = 90;
-      state.scoreRecorded = false;
-      state.scoreEligible = false;
-      state.charge = 0;
-      state.charging = false;
-      state.levelHits = 0;
-      state.levelQuota = 47;
-      state.levelConesIssued = 0;
-      setSettingsOpen(false);
-      document.activeElement?.blur();
-      document.body.classList.remove('home-active');
-      ui.startOverlay.hidden = true;
-      ui.endOverlay.hidden = true;
-      updateHUD();
-      updateSceneMetrics();
-      startLiftTransition('entry');
+      if (options.practice?.id !== 'lift') tone(105, .75, 'sine', .04, 230);
+      resetGame(options);
     }
 
     function getAimDestination() {
@@ -15390,6 +15360,7 @@
     }
 
     function finishExit() {
+      codePrefix = '';
       document.body.inert = false;
       ui.chrome.inert = false;
       state.playing = false;
@@ -15412,7 +15383,9 @@
       state.charging = false;
       setSettingsOpen(false);
       recordHighScore();
-      if (!ui.endOverlay.hidden && journey?.visit.id === 'bridge') return finishExit();
+      // Leaving an intro still saves points earned before the scene change.
+      // A bridge loss already played the optical burst before the score screen.
+      if (inOpening() || (!ui.endOverlay.hidden && journey?.visit.id === 'bridge')) return finishExit();
       opticalBurst(finishExit);
     }
 
@@ -15462,50 +15435,33 @@
         if (event.pointerId === state.pointerDownId) cancelCharge();
       });
     }
-    addEventListener('blur', cancelCharge);
+    addEventListener('blur', () => {
+      codePrefix = '';
+      cancelCharge();
+    });
     renderer.domElement.addEventListener('contextmenu', event => event.preventDefault());
 
-    let homeCode = '';
-    let homeCodeTimer = 0;
-    let liftCode = '';
-    let liftCodeTimer = 0;
+    let codePrefix = '';
+    let codeDeadline = 0;
 
-    function captureHomeCode(event) {
-      if (state.started || ui.startOverlay.hidden) return false;
-      if (!/^\d$/.test(event.key)) {
-        homeCode = '';
-        clearTimeout(homeCodeTimer);
+    function captureSceneCode(event) {
+      const home = !state.started && !ui.startOverlay.hidden;
+      const lift = state.playing && boardInLift && !state.transitioning &&
+        !state.settingsOpen && !state.confirmationOpen;
+      if ((!home && !lift) || !/^\d$/.test(event.key) ||
+          event.ctrlKey || event.altKey || event.metaKey) {
+        codePrefix = '';
         return false;
       }
-      clearTimeout(homeCodeTimer);
-      homeCode = `${homeCode}${event.key}`.slice(-2);
-      homeCodeTimer = setTimeout(() => {
-        homeCode = '';
-      }, 1800);
-      if (homeCode === '47') {
-        clearTimeout(homeCodeTimer);
-        homeCode = '';
-        startLevel47Shortcut();
-      }
-      return true;
-    }
-
-    function captureLiftCode(event) {
-      if (!state.playing || !boardInLift || state.transitioning ||
-          state.settingsOpen || state.confirmationOpen) return false;
-      if (!/^\d$/.test(event.key)) {
-        liftCode = '';
-        clearTimeout(liftCodeTimer);
-        return false;
-      }
-      clearTimeout(liftCodeTimer);
-      liftCode = `${liftCode}${event.key}`.slice(-2);
-      liftCodeTimer = setTimeout(() => {
-        liftCode = '';
-      }, 1800);
-      if (liftCode === '47') {
-        clearTimeout(liftCodeTimer);
-        liftCode = '';
+      if (event.repeat) return true;
+      const code = (event.timeStamp <= codeDeadline ? codePrefix : '') + event.key;
+      codePrefix = event.key;
+      codeDeadline = event.timeStamp + 1800;
+      if (home) {
+        const practice = visits.find(v => String(v.level).padStart(2, '0') === code);
+        if (practice) startGame('classic', { tour: true, practice });
+      } else if (code === '47') {
+        codePrefix = '';
         startLiftTransition('exit', { resumeLevel: true });
       }
       return true;
@@ -15513,10 +15469,11 @@
 
     addEventListener('keydown', event => {
       if (preview.active || preview.lift || preview.scenes || document.body.inert) return;
-      if (risa?.touring || (journey && !journey.live)) {
+      if (event.code === 'Escape' && event.repeat) return;
+      if (inOpening()) {
         if (event.code === 'Escape') {
           event.preventDefault();
-          finishExit();
+          exitGame();
           document.querySelector('#startButton').focus();
         } else if (event.code === 'Space' || event.code === 'Enter') {
           event.preventDefault();
@@ -15531,11 +15488,7 @@
         next.focus();
         return;
       }
-      if (captureHomeCode(event)) {
-        event.preventDefault();
-        return;
-      }
-      if (captureLiftCode(event)) {
+      if (captureSceneCode(event)) {
         event.preventDefault();
         return;
       }
@@ -15546,12 +15499,8 @@
       } else if (event.code === 'Escape') {
         if (state.confirmationOpen) closeActionConfirmation();
         else if (state.settingsOpen) setSettingsOpen(false);
-        else {
-          requestActionConfirmation(
-            'exit',
-            document.querySelector('#exitButton')
-          );
-        }
+        else if (!ui.endOverlay.hidden) exitGame();
+        else requestActionConfirmation('exit');
       }
     });
     addEventListener('keyup', event => {
@@ -15562,15 +15511,15 @@
     });
 
     ui.skip.addEventListener('click', skipVisit);
-    document.querySelector('#startButton').addEventListener('click', () => startGame('classic', true));
-    document.querySelector('#timedButton').addEventListener('click', () => startGame('timed', true));
+    document.querySelector('#startButton').addEventListener('click', () => startGame('classic', { tour: true }));
+    document.querySelector('#timedButton').addEventListener('click', () => startGame('timed', { tour: true }));
     document.querySelector('#againButton').addEventListener('click', () => startGame(state.mode));
     document.querySelector('#homeButton').addEventListener('click', exitGame);
     document.querySelector('#restartButton').addEventListener('click', event => {
-      requestActionConfirmation('restart', event.currentTarget);
+      requestActionConfirmation('restart', event.detail ? null : event.currentTarget);
     });
     document.querySelector('#exitButton').addEventListener('click', event => {
-      requestActionConfirmation('exit', event.currentTarget);
+      requestActionConfirmation('exit', event.detail ? null : event.currentTarget);
     });
     ui.actionConfirmCancel.addEventListener('click', () => {
       closeActionConfirmation();

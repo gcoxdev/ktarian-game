@@ -1,6 +1,6 @@
 # Level walkthroughs
 
-Choose **View level walkthroughs** on the title screen or open [walkthroughs.html](../walkthroughs.html) next to [index.html](../index.html). Both work offline. The viewer uses the same room models and camera paths as play. It holds each playing view for five seconds before moving on. In the game, the player controls how long that view lasts by clearing levels or exiting.
+Open [walkthroughs.html](../walkthroughs.html) next to [index.html](../index.html) or use [the direct preview](../index.html?preview=scenes). Both work offline. The viewer uses the same room models and camera paths as play. It holds each playing view for five seconds before moving on. In the game, the player controls how long that view lasts by clearing levels or exiting.
 
 ## Reviewing the shots
 

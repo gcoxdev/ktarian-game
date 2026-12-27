@@ -24,7 +24,7 @@ function installChecks() {
     if (state.flights.at(-1)?.target !== target) throw Error('Unexpected shot destination');
   }
   function enterLift(lastShot = false) {
-    startLevel47Shortcut();
+    startGame('classic', { practice: visitForLevel(47) });
     step(9);
     if (lastShot) {
       state.levelHits = 46;
@@ -95,7 +95,21 @@ function installChecks() {
       if (state.timeRemaining >= remaining) throw Error('Timer did not resume at level ' + level);
     }
   }
-  window.game = { state, step, shot, enterLift, clearLevel, checkStruggle, checkTimedVisits, setSettingsOpen };
+  function sceneStart() {
+    const room = risa?.touring ? 'risa' : state.liftTransition?.type === 'entry' ? 'lift' : journey?.visit.id;
+    return [room, state.level, state.mode, state.scoreEligible, state.score, state.targets.length];
+  }
+  function reachQuarters() {
+    // Start just before the level 12 bonus and run the normal change of wearer.
+    state.playing = true;
+    state.level = 12;
+    state.score = 8150;
+    completeLevel();
+    step(1.6);
+    if (journey?.visit.id !== 'quarters' || journey.live) throw Error('Expected the quarters intro');
+  }
+  window.game = { state, step, shot, enterLift, clearLevel, checkStruggle, checkTimedVisits,
+    setSettingsOpen, sceneStart, finishExit, reachQuarters };
 }
 
 async function checkGame(page, url) {
@@ -109,13 +123,59 @@ async function checkGame(page, url) {
   await page.waitForFunction(() => !!window.game);
   await page.reload();
   await page.waitForFunction(() => !!window.game);
+  assert.equal(await page.locator('#startOverlay a[href*="preview=scenes"]').count(), 0);
   assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('ktarian-high-scores-v1'))),
     [{ level: 3, score: 179 }], 'score conversion must run just once');
 
   await page.keyboard.press('Tab');
   assert.equal(await page.evaluate(() => document.activeElement.id), 'startButton');
-  await page.keyboard.type('47');
+  await page.keyboard.type('12');
+  await page.keyboard.press('Escape');
+  await page.keyboard.type('1');
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  await page.keyboard.type('3');
+  assert.equal(await page.isVisible('#startButton'), true, 'invalid or interrupted codes stay on the title');
+
+  await page.click('#timedButton');
+  await page.evaluate(() => game.reachQuarters());
+  await page.keyboard.press('Escape');
+  assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('ktarian-timed-high-scores-v1'))),
+    [{ level: 13, score: 8450 }], 'exit during the next intro saves the score and level bonus');
+  await page.keyboard.type('01');
+  await page.evaluate(() => game.reachQuarters());
+  await page.keyboard.press('Escape');
+  assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('ktarian-high-scores-v1'))),
+    [{ level: 3, score: 179 }], 'leaving a practice intro keeps records untouched');
+
+  for (const [code, room] of [['01','risa'], ['13','quarters'], ['25','office'],
+    ['37','lounge'], ['48','bridge'], ['47','lift']]) {
+    await page.keyboard.type(code);
+    assert.deepEqual(await page.evaluate(() => game.sceneStart()),
+      [room, Number(code), 'classic', false, 0, room === 'lounge' ? 3 : 0], 'practice code ' + code);
+    if (room === 'lift') break; // Continue with the in-cabin shortcut below.
+    if (room === 'risa') {
+      await page.keyboard.press('Escape');
+    } else {
+      if (room !== 'lounge') await page.keyboard.press('Space');
+      await page.keyboard.type('47');
+      assert.deepEqual(await page.evaluate(() => {
+        game.step(2.6);
+        const s = game.state;
+        return [s.level, s.levelQuota, s.playing, s.transitioning, s.discs.length];
+      }), [Number(code), Number(code), true, false, 3], 'play stays in the selected scene');
+      await page.evaluate(() => game.finishExit());
+    }
+    assert.equal(await page.isVisible('#startButton'), true);
+  }
   await page.evaluate(() => game.step(9));
+  await page.keyboard.press('Escape');
+  assert.equal(await page.isVisible('#actionConfirm'), true);
+  await page.keyboard.press('Escape');
+  await page.keyboard.down('Space');
+  assert.equal(await page.evaluate(() => game.state.charging), true, 'Space charges after canceling exit');
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  await page.keyboard.up('Space');
+  assert.equal(await page.isVisible('#actionConfirm'), false, 'releasing Space does not reopen exit');
   await page.mouse.move(420, 320);
   await page.mouse.down();
   await page.keyboard.press('Space');
@@ -178,14 +238,16 @@ async function checkGame(page, url) {
     }, mode);
     assert.deepEqual(result, [0, false, 0, 0], mode + ' simultaneous final misses');
   }
-  await page.click('#homeButton');
+  await page.keyboard.press('Escape');
+  assert.equal(await page.isVisible('#actionConfirm'), false, 'game over needs no exit confirmation');
   await page.keyboard.press('Escape');
   await page.waitForSelector('#startButton');
   assert.equal(await page.isVisible('#actionConfirm'), false, 'exit returns to the title');
-  console.log('Passed storage, input, lift shortcut, timed visits, skips, struggle, game-over and exit checks.');
+  console.log('Passed storage, input, all scene shortcuts, lift exit, timed visits, skips, struggle, game-over and exit checks.');
 
   if (process.argv.includes('--playthrough')) {
     await page.click('#startButton');
+    assert.equal(await page.evaluate(() => game.state.scoreEligible), true, 'normal play still records scores');
     await page.click('#skipIntro');
     await page.evaluate(() => game.step(2.6));
     let score = 0;
