@@ -14,7 +14,7 @@ import { cameras, shots, beats, walkPose, windowSeat, walkDuration, deck, rise, 
   backdrop, barCanopy, barLightRow, trayWidth } from '../ten-forward/plan.mjs';
 
 test('Ten-Forward ships offline with a playable practice board and all local assets',async()=>{
-  const file=await readFile(new URL('../ten-forward-lab.html',import.meta.url),'utf8');
+  const file=await readFile(new URL('../scene-lab/ten-forward-lab.html',import.meta.url),'utf8');
   assert.ok(file===buildTenForwardLab(),'Run node scripts/embed-ten-forward.mjs');
   const code=file.split('<script type="module">')[1].split('</script>')[0];
   new Script('(async()=>{'+code.replace(/^export /gm,'')+'})()');

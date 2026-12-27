@@ -2,7 +2,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { validateConeConfig } from '../cone-config.mjs';
+import { validateConeConfig } from '../cones/cone-config.mjs';
 
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 export const risaModules = ['settings.mjs','opening.mjs','materials.mjs','terrace.mjs','room.mjs','headset.mjs','views.mjs'];
@@ -15,7 +15,7 @@ function replaceSection(text, start, end, contents) {
 }
 
 export function embedSources(html) {
-  const config = JSON.parse(read('cone-types.json'));
+  const config = JSON.parse(read('cones/cone-types.json'));
   const { errors } = validateConeConfig(config);
   if (errors.length) throw new Error(errors.join('\n'));
   html = replaceSection(html, '<script id="cone-config" type="application/json">', '  </script>',
@@ -25,9 +25,14 @@ export function embedSources(html) {
 
   // Combine our small ES modules into the inline module. Local browser imports
   // would trigger CORS restrictions on file URLs. Keep their exports testable.
-  const modules = ['game-support.mjs', 'cone-config.mjs', 'cone-motion.mjs', 'cone-morph.mjs', 'cone-surface.mjs', 'cone-lab.mjs', 'turbolift.mjs'];
-  const code = inlineModules(modules) + '\n\n' +
-    inlineModules([...risaModules,'playback.mjs'], 'risa/')+'\n\n'+storySources();
+  const cones = ['cone-config.mjs', 'cone-motion.mjs', 'cone-morph.mjs', 'cone-surface.mjs', 'cone-lab.mjs'];
+  const code = [
+    inlineModules(['game-support.mjs']),
+    inlineModules(cones, 'cones/', ['../game-support.mjs']),
+    inlineModules(['turbolift.mjs'], 'turbolift/', ['../game-support.mjs']),
+    inlineModules([...risaModules,'playback.mjs'], 'risa/'),
+    storySources()
+  ].join('\n\n');
   return replaceSection(html, '// BEGIN embedded modules (scripts/embed.mjs)',
     '    // END embedded modules', code.replace(/^(.+)$/gm, '    $1'));
 }
@@ -49,7 +54,7 @@ function storySources(){
     'makeLounge,loungeFloor:deck,doorLight,chessSeat,dining',[studio]);
   const story=scope('story',['sequence.mjs','playback.mjs','review.mjs'],
     'visits,visitForLevel,createVisitPlayback,entryBlink,exitBlink,struggle,paintEyes,createReview',
-    [headset,'../risa/settings.mjs','../risa/opening.mjs','../risa/views.mjs','../turbolift.mjs',
+    [headset,'../risa/settings.mjs','../risa/opening.mjs','../risa/views.mjs','../turbolift/turbolift.mjs',
       '../crusher/studio.mjs','../crusher/plan.mjs','../crusher/interior.mjs','../crusher/furnishings.mjs',
       '../picard/plan.mjs','../picard/bridge-plan.mjs','../picard/room.mjs','../ten-forward/plan.mjs',
       '../ten-forward/room.mjs','../game-support.mjs']);

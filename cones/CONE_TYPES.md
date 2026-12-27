@@ -1,6 +1,6 @@
 # Cone lab and profiles
 
-Double-click [`cone-lab.html`](cone-lab.html) in the same directory as [`index.html`](index.html). It opens the game's built-in workspace at `index.html?preview=cones`. Both work offline. The lab uses the game's cone mesh, shaders, bend, breathing, sway, closing and retreat. It leaves scores and saved settings alone.
+Double-click [`cone-lab.html`](cone-lab.html) in the `cones` folder. It opens the [built-in workspace](../index.html?preview=cones) in the game file one directory up. Both work offline. The lab uses the game's cone mesh, shaders, bend, breathing, sway, closing and retreat. It leaves scores and saved settings alone.
 
 ## Compare motion
 
@@ -15,8 +15,8 @@ The lab fixes the timing of one full bend and a simulated hit so the same time, 
 
 Choose **Close**, then scrub from 9.28 to 9.85 seconds at 0.25× speed. Switch **Swallow** to compare both versions at the same time.
 
-- **Flared** bows the stem, then carries a bright swell down the wall with the disc. The mouth stays wide until the bell approaches the hole. [See the flare](docs/images/cone-flared.png)
-- **Cupped** draws the lip inward and closes the upper part of the cone around the disc. [See the cup](docs/images/cone-cupped.png)
+- **Flared** bows the stem, then carries a bright swell down the wall with the disc. The mouth stays wide until the bell approaches the hole. [See the flare](../docs/images/cone-flared.png)
+- **Cupped** draws the lip inward and closes the upper part of the cone around the disc. [See the cup](../docs/images/cone-cupped.png)
 
 Each cone independently picks a swallow when it spawns, with a one-in-three chance of flared and a two-in-three chance of cupped. The choice stays with the cone as it changes shape. The lab selector only changes the preview. Both motions use the same scoring and hit timing.
 
@@ -54,12 +54,7 @@ The lab remembers each profile's adjustments until you open another set or leave
 1. Adjust the sliders and choose **Save JSON**, or edit a copy of [`cone-types.json`](cone-types.json). The [schema](cone-types.schema.json) provides editor validation.
 2. Choose **Open JSON** to preview the saved file. Select the file again to reload later edits. The lab keeps the same animation time and matches the selected type by name when possible.
 3. Choose **Use built-in** or reload the page to discard the draft. The game reads its own built-in profiles once per page load. Starting, restarting and jumping to level 47 all reuse them.
-4. To ship a change, put the approved profiles in `cone-types.json`, run the commands below from the project directory and reopen `index.html`. Only the HTML file is needed to play.
-
-```sh
-node scripts/embed.mjs
-node --test tests/*.test.mjs
-```
+4. To ship a change, put the approved profiles in `cones/cone-types.json`, [rebuild the offline files](../docs/scene-plan.md#rebuild-the-offline-files) and reopen [`index.html`](../index.html). Only the HTML file is needed to play.
 
 ## Extend the animation
 

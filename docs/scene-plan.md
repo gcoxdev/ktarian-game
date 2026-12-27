@@ -1,6 +1,8 @@
 # Level walkthroughs
 
-Open [walkthroughs.html](../walkthroughs.html) next to [index.html](../index.html) or use [the direct preview](../index.html?preview=scenes). Both work offline. The viewer uses the same room models and camera paths as play. It holds each playing view for five seconds before moving on. In the game, the player controls how long that view lasts by clearing levels or exiting.
+Open [story/walkthroughs.html](../story/walkthroughs.html) or use [the direct preview](../index.html?preview=scenes). Both work offline. The viewer uses the same room models and camera paths as play. It holds each playing view for five seconds before moving on. In the game, the player controls how long that view lasts by clearing levels or exiting.
+
+To explore individual rooms, open the [Risa](../scene-lab/risa-lab.html), [Crusher’s quarters](../scene-lab/crusher-lab.html), [ready room and bridge](../scene-lab/picard-lab.html), or [Ten Forward](../scene-lab/ten-forward-lab.html) lab. The [turbolift preview](../turbolift/turbolift.html) lets you scrub through the entrance and exit.
 
 ## Reviewing the shots
 
@@ -30,4 +32,17 @@ The playfield keeps its own camera, so aim, scale and angle stay fixed while the
 
 Use **Skip intro** to finish a room tour or walk. During the Risa, quarters, ready room and bridge introductions, **Space** or **Enter** also skips and **Esc** returns to the title. During live play **Space** charges a disc. Reduced motion goes straight to the stationary views and uses the shorter lift transitions. The ready room lab shares the continuous pickup. The Ten Forward lab also has a shorter practice walk to the middle window.
 
-Edit [sequence.mjs](../story/sequence.mjs) for level boundaries, camera keys and timings. The shared [ready room turn](../picard/plan.mjs) links the pickup to the chair’s angle. [playback.mjs](../story/playback.mjs) handles the room cameras and overlays. After edits, follow the [offline build instructions](../README.md#project-files).
+Edit [sequence.mjs](../story/sequence.mjs) for level boundaries, camera keys and timings. The shared [ready room turn](../picard/plan.mjs) links the pickup to the chair’s angle. [playback.mjs](../story/playback.mjs) handles the room cameras and overlays.
+
+## Rebuild the offline files
+
+After editing a shared module, run these commands from the project root to refresh the game and labs and check the results.
+
+```sh
+node scripts/embed.mjs
+node scripts/embed-risa.mjs
+node scripts/embed-crusher.mjs
+node scripts/embed-picard.mjs
+node scripts/embed-ten-forward.mjs
+node --test tests/*.test.mjs
+```

@@ -1,4 +1,4 @@
-import { seededRandom } from './game-support.mjs';
+import { seededRandom } from '../game-support.mjs';
 
 // Scene units. Dimensions are estimated from the proportions of TNG stills.
 // The flat door pocket cuts across the front of a cylindrical passenger cab.

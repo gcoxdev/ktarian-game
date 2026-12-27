@@ -14,4 +14,4 @@ export function buildTenForwardLab(){
     .replace(/<!-- (styles|fonts|three|code|game) -->/g,(_,key)=>contents[key].trimEnd());
 }
 if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href)
-  writeFileSync(file('ten-forward-lab.html'),buildTenForwardLab());
+  writeFileSync(file('scene-lab/ten-forward-lab.html'),buildTenForwardLab());

@@ -443,7 +443,7 @@ function closeStill(){
 }
 function showStill(name) {
   closeStill();still.value=name;img.alt='crusher-'+name;
-  img.src='reference/crusher-'+name+'.png';ref.hidden=false;
+  img.src='../reference/crusher-'+name+'.png';ref.hidden=false;
 }
 el('remove').onclick=closeStill;
 el('swap').onclick=()=>ref.classList.toggle('left');

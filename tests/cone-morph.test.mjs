@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { runInNewContext } from 'node:vm';
-import { bindConeMorph, coneMorphWeight, coneSceneShade, createRimSampler, nextConeType } from '../cone-morph.mjs';
-import { coneSpawnDuration } from '../cone-motion.mjs';
+import { bindConeMorph, coneMorphWeight, coneSceneShade, createRimSampler, nextConeType } from '../cones/cone-morph.mjs';
+import { coneSpawnDuration } from '../cones/cone-motion.mjs';
 
 // Exercise the same vector math as the offline HTML without a WebGL context.
 const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');

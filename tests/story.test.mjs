@@ -1,14 +1,32 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { visits, visitForLevel, visitPose, entryBlink, exitBlink, struggle, storyLens } from '../story/sequence.mjs';
 import { deck as quarters, deskChair } from '../crusher/plan.mjs';
 import { toBridge, bridgeFloor, commandZ, commandY, bridgeBearing } from '../picard/bridge-plan.mjs';
 import { doorLight, chessSeat, dining } from '../ten-forward/plan.mjs';
-import { liftTransitionSeconds } from '../turbolift.mjs';
+import { liftTransitionSeconds } from '../turbolift/turbolift.mjs';
 import { headsetStart } from '../risa/opening.mjs';
 import { readRoomLayout } from '../risa/settings.mjs';
 
 const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-6,a+' ≠ '+b);
+
+test('offline launchers redirect and link to the matching game preview', async () => {
+  for (const [path, preview] of [
+    ['cones/cone-lab.html', 'cones'],
+    ['turbolift/turbolift.html', 'lift'],
+    ['story/walkthroughs.html', 'scenes']
+  ]) {
+    const page = new URL('../' + path, import.meta.url);
+    const html = await readFile(page, 'utf8');
+    const expected = new URL('../index.html?preview=' + preview, import.meta.url);
+    for (const pattern of [/http-equiv="refresh" content="0; url=([^"]+)"/, /href="([^"]+)"/]) {
+      const link = html.match(pattern);
+      assert.ok(link, path);
+      assert.equal(new URL(link[1], page).href, expected.href, path);
+    }
+  }
+});
 
 test('each level boundary has exactly one intro and a playable review interval',()=>{
   assert.deepEqual(visits.map(v=>[v.range,v.id]),[

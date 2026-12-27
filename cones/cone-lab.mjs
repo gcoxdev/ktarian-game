@@ -1,7 +1,7 @@
 import { coneMorphWeight, coneSceneShade } from './cone-morph.mjs';
 import { bendWeight, coneSpawnDuration, coneEntryStart, insertionEnd } from './cone-motion.mjs';
 import { validateConeConfig, motionLimits } from './cone-config.mjs';
-import { seededRandom } from './game-support.mjs';
+import { seededRandom } from '../game-support.mjs';
 
 // A repeatable take through the same poses as a spawn, a full bend and a hit.
 // Only the lab fixes the timing. The game still chooses when and how long to bend.

@@ -17,4 +17,4 @@ export function buildPicardLab() {
     .replace(/<!-- (styles|fonts|three|code|game) -->/g, (_,key)=>contents[key].trimEnd());
 }
 if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href)
-  writeFileSync(file('picard-lab.html'),buildPicardLab());
+  writeFileSync(file('scene-lab/picard-lab.html'),buildPicardLab());

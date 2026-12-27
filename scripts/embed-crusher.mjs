@@ -15,4 +15,4 @@ export function buildCrusherLab() {
     .replace(/<!-- (styles|fonts|three|code) -->/g, (_,key)=>contents[key].trimEnd());
 }
 if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href)
-  writeFileSync(file('crusher-lab.html'),buildCrusherLab());
+  writeFileSync(file('scene-lab/crusher-lab.html'),buildCrusherLab());

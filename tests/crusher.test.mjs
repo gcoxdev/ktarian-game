@@ -10,7 +10,7 @@ import {
 } from '../crusher/plan.mjs';
 
 test('the portable quarters lab includes the latest sources and runs without a server', async () => {
-  const lab=await readFile(new URL('../crusher-lab.html',import.meta.url),'utf8');
+  const lab=await readFile(new URL('../scene-lab/crusher-lab.html',import.meta.url),'utf8');
   assert.ok(lab===buildCrusherLab(),'Run node scripts/embed-crusher.mjs');
   assert.ok(lab.includes('var THREE='));
   assert.ok(!/<script[^>]*\bsrc=|^\s*import\s/m.test(lab));

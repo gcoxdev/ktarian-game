@@ -8,7 +8,7 @@ import { tileFloor } from '../risa/materials.mjs';
 import { openingVeilZ, pillarFrameProfile } from '../risa/room.mjs';
 
 test('game and lab share the offline Risa opening, and only the lab embeds a game layer', async () => {
-  const lab = await readFile(new URL('../risa-lab.html', import.meta.url), 'utf8');
+  const lab = await readFile(new URL('../scene-lab/risa-lab.html', import.meta.url), 'utf8');
   const game = await readFile(new URL('../index.html', import.meta.url), 'utf8');
   assert.ok(lab === buildRisaLab(), 'Run node scripts/embed-risa.mjs');
   const external=/<script[^>]*\bsrc=|^\s*import\s/m;

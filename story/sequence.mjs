@@ -2,7 +2,7 @@ import { pickupPose, duration as officeTime, chapters as officeShots } from '../
 import { bridgeFloor, toOffice, bridgeBearing, liftLobby, commandZ } from '../picard/bridge-plan.mjs';
 import { deck as loungeFloor, doorLight, chessSeat, dining } from '../ten-forward/plan.mjs';
 import { deskChair } from '../crusher/plan.mjs';
-import { liftTransitionSeconds } from '../turbolift.mjs';
+import { liftTransitionSeconds } from '../turbolift/turbolift.mjs';
 import { headsetStart } from '../risa/opening.mjs';
 import { deviceControls } from '../risa/settings.mjs';
 

@@ -18,4 +18,4 @@ export function buildRisaLab() {
   return read('risa/lab.html').replace(/<!-- (styles|fonts|three|code|game) -->/g, (_,key) => inserts[key].trimEnd());
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
-  writeFileSync(file('risa-lab.html'), buildRisaLab());
+  writeFileSync(file('scene-lab/risa-lab.html'), buildRisaLab());

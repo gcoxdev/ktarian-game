@@ -7,7 +7,7 @@ import { panoramaRay, surveys } from '../picard/panorama.mjs';
 import { bridgeX, chapters, confine, credenza, duration, headsetRest, pickupPose, seat, views, walls, officeFloor, wallByName, statueTableOutline, inAlcove, privacyOpening, washroom } from '../picard/plan.mjs';
 
 test('the ready room, local headset and controls ship in one up-to-date offline file',async()=>{
-  const file=await readFile(new URL('../picard-lab.html',import.meta.url),'utf8');
+  const file=await readFile(new URL('../scene-lab/picard-lab.html',import.meta.url),'utf8');
   assert.ok(file===buildPicardLab(),'Run node scripts/embed-picard.mjs');
   assert.ok(file.includes('var THREE=')&&file.includes('function makeRisaHeadset('));
   assert.ok(!/<script[^>]*\bsrc=|^\s*import\s/m.test(file));
