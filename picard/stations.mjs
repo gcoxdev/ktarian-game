@@ -1,9 +1,9 @@
-import { commandZ, officerPose, rail, aftRise, ramp, aftJoints, aftSection } from './bridge-plan.mjs';
+import { commandY, commandZ, officerPose, wingPose, wingDepth, rail, aftRise, ramp, wellFloor, aftJoints, aftSection } from './bridge-plan.mjs';
 
 // All stations face toward -Z except the aft workstations. Build them in
 // bridge space so the same objects work in the forward and reverse views.
 export function buildStations(s,root,colors,panels){
-  const {T,group,patch,mat,box,rod,tube,plane,lathe,extrude,shadow,glow,pi}=s;
+  const {T,group,patch,mat,box,tube,plane,lathe,extrude,shadow,glow,pi}=s;
   const {pads}=panels;
   const {casework,umber,walnut,leather,welt,light,seal,steel}=colors;
   function panel(parent,x,y,z,w,h,angle,image){
@@ -181,36 +181,10 @@ export function buildStations(s,root,colors,panels){
   for(const side of [-1,1]){
     helm(side);
     seat(group(root,...officerPose(side)),'officer');
-    const jump=group(root,side*2.026,0,6.971,pi+side*.47);
-    box(jump,umber,side*.086,.336,-.009,.375,.088,.352,.017);
-    box(jump,welt,0,.369,-.01,.44,.107,.49,.05);
-    box(jump,leather,0,.43,.019,.456,.12,.51,.058);
-    rod(jump,hide,.059,[-.212,.498,-.207],[.212,.498,-.207]);
-    // The two small consoles have a slanted backlit foot and a rising
-    // display above a shallow, horizontal black tray.
-    const desk=group(root,side*1.579,0,7.069,pi+side*.528);
-    shadow(desk,0,.009,-.164,.681,1.036,.92,true);
-    box(desk,soleMat,0,.016,-.256,.354,.032,.504,.014);
-    profile(desk,cheek,0,.301,[[-.477,.018],[-.058,.018],[.411,.625],
-      [.334,.703],[.254,.717],[-.111,.491],[-.453,.497]],.018);
-    const lens=new T.Shape();
-    lens.moveTo(.155,.012);
-    lens.quadraticCurveTo(.248,.012,.191,.108);
-    lens.lineTo(.005,.357);lens.quadraticCurveTo(-.024,.393,-.071,.393);
-    lens.lineTo(-.267,.393);lens.lineTo(.013,.044);
-    lens.quadraticCurveTo(.032,.012,.081,.012);lens.closePath();
-    const lamp=extrude(desk,light,lens,.339,0,.008);
-    lamp.rotation.y=pi/2;lamp.position.x=-.1695;
-    glow(desk,0,.197,.184,.559,.594,.175,0xe3ffff);
-    box(desk,hide,0,.659,.333,.332,.148,.179,.045).rotation.x=.747;
-    profile(desk,casework,0,.313,[[-.445,.464],[.266,.464],[.41,.619],[.288,.751],[-.099,.519],[-.445,.495]],.013);
-    const screen=group(desk,0,.656,.09,pi);
-    panel(screen,0,0,0,.282,.429,Math.atan2(.232,.387)-pi/2,panels.keyboards[side<0?0:4]);
-    box(desk,seal,0,.524,-.281,.306,.024,.302,.011);
-    box(desk,umber,0,.491,-.453,.295,.019,.009,.004);
-    for(const j of [-1,1])box(desk,umber,j*.164,.479,.006,.005,.009,.437);
+    commandWing(s,group(root,...wingPose(side)),side,{casework,cheek,hide,welt,leather,umber,
+      wingLamp:colors.wingLamp,soleMat,seal,steel},panels.commandDisplays);
   }
-  seat(group(root,0,0,commandZ,pi),'captain');
+  seat(group(root,0,commandY,commandZ,pi),'captain');
 
   // The horseshoe wraps past a semicircle. Its ends turn in and taper to
   // the carpet. The work surface slopes down towards the standing operator.
@@ -231,11 +205,11 @@ export function buildStations(s,root,colors,panels){
   }
   patch(root,colors.riser,154,1,(u,v)=>{
     const [x,,z]=railPoint(curve(u),.5);
-    return [x,ramp(z)*v-.002,z];
+    return [x,v?ramp(z,x):wellFloor(z)-.002,z];
   });
   tube(root,umber,.019,Array.from({length:89},(_,i)=>{
     const [x,,z]=railPoint(curve(i/88),.5);
-    return [x,ramp(z),z];
+    return [x,ramp(z,x),z];
   }),false,144);
   // The support flares from the well into the curved, pitched underside
   // of the rail. Sample at both edges and across its full depth so there
@@ -245,7 +219,7 @@ export function buildStations(s,root,colors,panels){
     const a=(2*u-1)*(.134+.102*flare);
     const [x,y,z]=railPoint(a,.012+.976*v,.069);
     const footZ=rail.centre+rail.length+(v-.5)*.498;
-    return [x,t*y,footZ+(z-footZ)*(.22+.78*flare)];
+    return [x,commandY+t*(y-commandY),footZ+(z-footZ)*(.22+.78*flare)];
   }
   for(const j of [0,1]){
     patch(root,colors.hull,36,32,(u,t)=>brace(u,j,t));
@@ -267,6 +241,118 @@ export function buildStations(s,root,colors,panels){
   }
 
   buildAftStations(s,root,colors,panels);
+}
+
+function commandWing(s,desk,side,materials,displays){
+  const {T,pi,box,plane,extrude,shadow,glow,group}=s;
+  const {casework,cheek,hide,welt,leather,umber,wingLamp,soleMat,seal,steel}=materials;
+  desk.name='Wing console';
+  // Extend the front assembly along its own axis. The tray and base span
+  // the extra distance while the jump seat stays against the riser.
+  const reach=.15;
+  const nose=group(desk,0,0,-reach);
+  shadow(desk,0,.008,.157-reach/2,.612,1.025+reach,.86,true);
+  shadow(desk,side*.378,.007,.276,.844,.828,.54);
+
+  // Work in side elevation, then narrow the extrusion towards the upper
+  // glass. The lamp and case share the same rake all the way to the foot.
+  const halfWidth=y=>.136-.038*y-.031*Math.max(0,y-.5);
+  const front=y=>-.025-.56*y;
+  function tapered(part,margin=0){
+    part.updateMatrix();
+    const geo=part.geometry.applyMatrix4(part.matrix);
+    part.position.set(0,0,0);part.rotation.set(0,0,0);
+    const p=geo.attributes.position;
+    for(let i=0;i<p.count;i++)p.setX(i,p.getX(i)*(halfWidth(p.getY(i))-margin)/.125);
+    geo.computeVertexNormals();
+    return part;
+  }
+  function profile(m,points,r,margin=0){
+    const path=new T.Shape();
+    path.moveTo(-points[0][0],points[0][1]);
+    for(const [z,y,toZ,toY] of points.slice(1)){
+      if(toZ===undefined)path.lineTo(-z,y);
+      else path.quadraticCurveTo(-z,y,-toZ,toY);
+    }
+    path.closePath();
+    const part=extrude(nose,m,path,.25-2*r,0,r);
+    part.rotation.y=pi/2;part.position.x=r-.125;
+    return tapered(part,margin);
+  }
+  const sole=extrude(nose,soleMat,s.rounded(0,0,.265,.38+reach,.022),.026,0,.005);
+  sole.rotation.x=-pi/2;sole.position.set(0,.005,.126+reach/2);
+  profile(cheek,[[front(.054),.054],[front(.476),.476],[.312+reach,.476],[.267+reach,.054]],.024);
+  // Round both front-to-side corners of the diffuser in one continuous
+  // piece. Fade the light slightly as it turns onto the two cheeks.
+  const lamp=profile(wingLamp,[[front(.064)-.004,.064],[front(.293)-.004,.293],
+    [-.165,.293],[-.141,.293,-.118,.267],[.034,.11],
+    [.082,.064,.028,.064]],.027,-.004);
+  lamp.name='Wing lamp';
+  const {position,uv}=lamp.geometry.attributes;
+  for(let i=0;i<position.count;i++){
+    const across=Math.abs(position.getX(i))/(halfWidth(position.getY(i))+.004);
+    uv.setXY(i,.99*across,.5);
+  }
+  const halo=glow(nose,0,.18,front(.18)-.035,.429,.508,.14,0xd5f6ff);
+  halo.rotation.order='YXZ';halo.rotation.y=pi;halo.rotation.x=Math.atan(.56);
+
+  // A single inclined face carries two independent, flush panes. The
+  // upper corners of each pane follow the same taper as the housing.
+  const foot=[.057,.524],peak=[-.274,.804];
+  const run=foot[0]-peak[0],rise=peak[1]-foot[1],length=Math.hypot(run,rise);
+  const angle=-Math.atan2(run,rise);
+  profile(umber,[[-.303,.498],[.054,.498],[.054,.515],[-.313,.515]],.003,.004);
+  const bevel=.021;
+  profile(casework,[foot,peak,[-.374,.69],[-.413,.645,-.382,.595],[-.329,.529]],bevel);
+  for(const [i,lo,hi] of [[0,.025,.447],[1,.477,.973]]){
+    const t=(lo+hi)/2,y=foot[1]+rise*t,z=foot[0]-run*t,h=(hi-lo)*length;
+    const inset=(d,m)=>[0,y+d*run/length,z+d*rise/length,.25,h-m];
+    const bezel=box(nose,seal,...inset(bevel+.001,0),.012,.005);
+    bezel.rotation.x=angle;tapered(bezel,.01);
+    const glass=plane(nose,displays[i],...inset(bevel+.008,.014));
+    glass.rotation.x=angle;tapered(glass,.018).name='Command display';
+  }
+  for(const sign of [-1,1]){
+    const tag=group(nose,sign*halfWidth(.568),.568,-.289,sign*pi/2);
+    tag.rotation.order='YXZ';tag.rotation.x=-Math.atan(.069);
+    box(tag,umber,0,0,0,.078,.026,.004,.002);
+    box(tag,steel,0,0,.002,.063,.009,.001);
+  }
+
+  // Plan view of a shelf or cushion. The rear edge follows the elliptical
+  // riser, leaving a narrow reveal all the way around the curved end.
+  function shelf(m,left,right,nose,gap,y,height,fillet,r,flare=0){
+    const path=new T.Shape();
+    const edge=x=>wingDepth(x)-gap;
+    const point=(x,z)=>[side*x,-z];
+    path.moveTo(...point(left,nose+r));
+    path.quadraticCurveTo(...point(left,nose),...point(left+r,nose));
+    path.lineTo(...point(right-r,nose));
+    path.quadraticCurveTo(...point(right,nose),...point(right,nose+r));
+    const outer=right+flare;
+    path.lineTo(...point(outer,edge(outer)-r));
+    path.quadraticCurveTo(...point(outer,edge(outer)),...point(outer-r,edge(outer-r)));
+    for(let i=1;i<=24;i++){
+      const x=outer-r-(outer-left-2*r)*i/24;
+      path.lineTo(...point(x,edge(x)));
+    }
+    path.quadraticCurveTo(...point(left,edge(left)),...point(left,edge(left)-r));
+    path.closePath();
+    const part=extrude(desk,m,path,height-2*fillet,0,fillet);
+    part.rotation.x=-pi/2;part.position.y=y+fillet;
+    return part;
+  }
+  shelf(casework,-.11,.111,.067-reach,.026,.46,.06,.008,.021,.119).name='Wing tray';
+  shelf(seal,-.093,.097,.089-reach,.049,.519,.005,.002,.012,.108);
+  shelf(umber,.115,.572,.161,.067,.296,.074,.014,.037);
+  shelf(welt,.133,.616,.126,.049,.338,.085,.023,.048);
+  shelf(leather,.164,.598,.147,.071,.366,.144,.049,.059).name='Jump seat';
+
+  // The padded divider rises between the black tray and the outboard
+  // seat, angling out to meet the wall behind the sitter.
+  const arm=group(desk,side*.162,0,.094,side*.243);
+  box(arm,hide,0,.491,.221,.087,.239,.45,.039);
+  box(arm,leather,0,.61,.218,.104,.134,.469,.05).name='Jump seat arm';
 }
 
 // At the rear the five desks are almost straight across, with a short

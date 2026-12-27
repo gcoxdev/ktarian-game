@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { Script } from 'node:vm';
 import { buildTenForwardLab } from '../scripts/embed-ten-forward.mjs';
 import { panoramaRay } from '../picard/panorama.mjs';
-import { makeSceneStudio } from '../scene-lab/studio.mjs';
+import { geometryStudio } from './scene-studio.mjs';
 import { loungeLights } from '../ten-forward/room.mjs';
 import { furnishLounge } from '../ten-forward/seating.mjs';
 import { buildBar } from '../ten-forward/bar.mjs';
@@ -76,16 +76,7 @@ test('the bar wings reach the reed walls and the door canopies turn 135° clear 
 });
 
 async function studio(){
-  // Build the real meshes before batching. Texture pixels have no bearing
-  // on the distances, so keep the canvas stub local to the studio.
-  const html=await readFile(new URL('../index.html',import.meta.url),'utf8');
-  const three=html.match(/<!-- BEGIN embedded Three.js -->\s*<script>([\s\S]+?)<\/script>/)[1];
-  const ctx={
-    getImageData:()=>({data:new Uint8ClampedArray(0)}),putImageData(){},
-    createRadialGradient:()=>({addColorStop(){}}),fillRect(){},beginPath(){},roundRect(){},fill(){}
-  };
-  const document={createElement:()=>({getContext:()=>ctx})};
-  const s=new Script(three+'\n('+makeSceneStudio+')(THREE)').runInNewContext({document});
+  const s=await geometryStudio();
   const {scene,group,palette:m}=s;
   const mats={wall:m.cream,cream:m.cream,trim:m.trim,edge:m.groove,steel:m.steel,
     ivory:m.lamp,light:m.lamp,warm:m.lamp,emerald:m.lamp,tableLight:m.lamp,

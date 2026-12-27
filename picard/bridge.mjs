@@ -1,4 +1,4 @@
-import { readyDoor, leafInset, viewerWidth, viewerDepth, bridgeOrigin, bridgeYaw, rampStart, rail, aftRise, aftJoints, aftSection, aftJamb, ramp, wellWidth, deckEdge, bulwark, forwardPort, readyLobby, escapeLobby, liftLobby, conferenceLobby, aftPort, aftStarboard } from './bridge-plan.mjs';
+import { readyDoor, leafInset, viewerWidth, viewerDepth, bridgeOrigin, bridgeYaw, rampStart, railStart, rail, aftRise, aftJoints, aftSection, aftJamb, ramp, wellFloor, wellWidth, deckEdge, bulwark, forwardPort, readyLobby, escapeLobby, liftLobby, conferenceLobby, aftPort, aftStarboard } from './bridge-plan.mjs';
 import { buildStations } from './stations.mjs';
 import { bridgeDisplays, deckLabel } from './displays.mjs';
 import { bridgeVault, viewerCrown } from './vault.mjs';
@@ -9,6 +9,10 @@ export function makeBridge(s,walnut){
   const root=group(scene,...bridgeOrigin,bridgeYaw),shell=group(root),ceiling=group(root);
   const panels=bridgeDisplays(s);
   const light=basic(0xd7fbff),luminous=basic(0xfff8df,null,{side:T.DoubleSide});
+  const wingLamp=basic(0xffffff,texture(128,4,(c,w,h)=>{
+    gradient(c,w,h,[[0,'#fff'],[.78,'#fff'],[.92,'#f8fcff'],[1,'#adc9d8']],true);
+  }));
+  wingLamp.color=light.color;
   const seal=mat(0x151020,.24),steel=mat(0xbeaa8b,.32,null,{metalness:.48});
   const umber=mat(0x553429,.47),casework=mat(0xd8b483,.53);
   const leather=textile(0xf4ca8d),welt=textile(0xd1a069);
@@ -20,7 +24,7 @@ export function makeBridge(s,walnut){
   const hull=mat(0xd6b17a,.64,null,{side:T.DoubleSide}),edge=mat(0xb08a5b,.49);
   const riser=textile(0x79152d);
   riser.side=walnut.side=T.DoubleSide;
-  buildStations(s,shell,{casework,umber,walnut,leather,welt,porcelain,light,luminous,seal,steel,riser,hull},panels);
+  buildStations(s,shell,{casework,umber,walnut,leather,welt,porcelain,light,wingLamp,luminous,seal,steel,riser,hull},panels);
 
   const reverse=points=>points.slice().reverse();
   const carpet=texture(1536,1536,(c,w,h)=>{
@@ -58,19 +62,20 @@ export function makeBridge(s,walnut){
   const rearOutline=[...aftPort,[-2.72,10.85],...aftJoints.slice(1,-1).map(i=>aftSection(i,-.042)),
     [2.72,10.85],...reverse(aftStarboard)];
   // The lip of the curved well, carpet seam and ramp follow the same arc.
-  const join=rampStart;
   const cut=rail.centre+rail.length;
   const split=Math.acos((bulwark.at(-1)[1]-rail.centre)/rail.length);
   const abeam=a=>rail.centre+rail.length*Math.cos(a);
   function strip(side,steps,sample,outer){
-    carpetUV(patch(shell,floor,2,steps,(u,v)=>{
-      const z=sample(v),well=z>=cut?0:wellWidth(Math.max(z,join));
+    // Sample across the slope too. At the forward end the outer edge
+    // has started rising while the inner edge is still level with helm.
+    carpetUV(patch(shell,floor,side?32:2,steps,(u,v)=>{
+      const z=sample(v),well=z>=cut?0:wellWidth(Math.max(z,railStart));
       const x=side?side*(well+(outer(z)-well)*u):well*(2*u-1);
-      return [x,side?ramp(z):0,z];
+      return [x,side?ramp(z,x):wellFloor(z),z];
     }));
   }
   for(const j of [-1,0,1]){
-    strip(j,42,t=>3.67+t*(join-3.67),deckEdge);
+    strip(j,42,t=>rampStart+t*(railStart-rampStart),deckEdge);
     strip(j,112,t=>abeam(rail.sweep-t*(rail.sweep-split)),deckEdge);
   }
   // Finish the cutout in the forward edge of the raised aft carpet.
@@ -190,6 +195,7 @@ export function makeBridge(s,walnut){
     patch(g,edge,20,1,(u,v)=>[(u-.5)*w,2.5,depth(u)-.07+.098*v]);
   }
   const lockerHeight=1.491;
+  const seam=mat(0x452d24,.82);
   const displayTop=.93,displayHeight=displayTop+lockerHeight/2,displayY=displayTop-displayHeight/2;
   for(const sign of [-1,1]){
     for(let i=0;i<bulwark.length-1;i++){
@@ -203,6 +209,13 @@ export function makeBridge(s,walnut){
       if(!i){
         box(bank,seal,0,displayY,.013,.69,displayHeight,.075,.035);
         plane(bank,sign<0?schematic:plaque,0,displayY,.052,.656,displayHeight-.061);
+        // Narrow joints flank the ship graphic and plaque, from the
+        // local slope of the carpet to the underside of the light strip.
+        for(const x of [-.398,.398]){
+          const z=g.position.z-x*Math.sin(g.rotation.y);
+          const bottom=ramp(z),top=2.486;
+          box(g,seam,x,(top+bottom)/2,0,.014,top-bottom,.009,.002).name='Sidewall seam';
+        }
       }else if(i<4){
         const width=w-.042;
         box(bank,casework,0,0,.006,w-.006,1.556,.066,.026);
@@ -355,7 +368,8 @@ export function makeBridge(s,walnut){
     grid(0,across);grid(1,deep);
   }
   function bay({outline,openings},base,bow,across,deep){
-    const parent=group(shell,0,base),top=base?2.434:2.495;
+    // Keep the light grid under the fixed ceiling as the landing rises.
+    const parent=group(shell,0,base),top=base?2.879-base:2.495;
     let start=0;
     for(const {label,index} of openings){
       padded(parent,outline.slice(start,index+1),top,false);
@@ -370,6 +384,14 @@ export function makeBridge(s,walnut){
   }
   bay(readyLobby,0,-.213,4,3);
   bay(escapeLobby,0,-.173,5,1);
+  // Each bend in the emergency pod alcove divides the padded courses.
+  // Carry the joint through the header, stopping below the ceiling trim.
+  for(const i of escapeLobby.corners){
+    const [x,z]=escapeLobby.outline[i];
+    const [a,b]=escapeLobby.outline[i-1],[c,d]=escapeLobby.outline[i+1];
+    const joint=group(shell,x,0,z,Math.atan2(b-d,c-a));
+    box(joint,seam,0,1.274,.006,.014,2.356,.017,.003).name='Pod divider';
+  }
   bay(liftLobby,aftRise,-.065,4,1);
   bay(conferenceLobby,aftRise,-.112,5,3);
   const joint=forwardPort[2];
@@ -380,7 +402,7 @@ export function makeBridge(s,walnut){
     const post=new T.Shape([...jamb,...(side>0?
       [[2.576,10.702],[3.129,10.728]]:[[-3.129,10.728],[-2.576,10.702]])]
       .map(([x,z])=>new T.Vector2(x,-z)));
-    const upright=extrude(shell,hull,post,2.478,0,.017);
+    const upright=extrude(shell,hull,post,2.923-aftRise,0,.017);
     upright.rotation.x=-pi/2;upright.position.y=aftRise;
     keypad(group(g,0,.109,.018),0,1.928);
     // Return from the low locker cove to the raised lobby in a curve.

@@ -1,5 +1,5 @@
 import { makeBridge } from './bridge.mjs';
-import { onBridge, toOffice, bridgeOrigin, bridgeYaw } from './bridge-plan.mjs';
+import { onBridge, toOffice, bridgeOrigin, bridgeYaw, aftRise } from './bridge-plan.mjs';
 import { makeSceneStudio } from '../scene-lab/studio.mjs';
 import { makeRisaHeadset } from '../risa/headset.mjs';
 import { wallByName,seat,headsetRest,credenza,privacyOpening } from './plan.mjs';
@@ -27,11 +27,12 @@ export function makeReadyRoom(T){
         outgoingLight+=stripLevel*diffuse*vec3(.27,.32,.41)*edgeLight*exp(-5.*abs(y-2.43));
         // Local spill from the warm cove at the top of the science bank.
         float cove=smoothstep(9.92,10.25,aft)*(1.-smoothstep(2.23,2.72,port));
-        outgoingLight+=stripLevel*diffuse*vec3(.92,.82,.56)*cove*exp(-9.*abs(y-2.691));
+        float aboveDeck=y-${aftRise};
+        outgoingLight+=stripLevel*diffuse*vec3(.92,.82,.56)*cove*exp(-9.*abs(aboveDeck-2.246));
         float landing=smoothstep(8.2,9.1,aft)*smoothstep(2.94,3.64,port);
         outgoingLight+=stripLevel*diffuse*vec3(.43,.38,.29)*landing*exp(-1.21*abs(y-2.68));
         // Contact shadow underneath the counter and at the deck edge.
-        outgoingLight*=1.-cove*(.43*exp(-15.*abs(y-1.249))+.36*exp(-10.*abs(y-.445)));
+        outgoingLight*=1.-cove*(.43*exp(-15.*abs(aboveDeck-.804))+.36*exp(-10.*abs(aboveDeck)));
       }
       if(roughness>.85)outgoingLight+=.065*sqrt(diffuse)*rim*rim;
       if(roughness<.57){

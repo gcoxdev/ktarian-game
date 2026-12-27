@@ -1066,18 +1066,41 @@ export function onBridge(x,z){return z<threshold+.713*Math.max(0,x-bridgeX-.65)}
 export const aftRise=.445;
 export const rail={width:2.455,centre:6.81,length:2.026,sweep:2.339};
 // Local +Z on each chair is the direction its occupant faces.
-export const commandZ=7.89;
-export function officerPose(side){return [side*.975,0,commandZ-.336,Math.PI+side*.267]}
-export const rampStart=rail.centre+rail.length*Math.cos(rail.sweep);
-// The lockers finish where the ramp meets the level aft landings.
+export const commandY=-.135,commandZ=7.89;
+export function officerPose(side){return [side*.975,commandY,commandZ-.176,Math.PI+side*.267]}
+// Local +Z runs aft along each console. Intersect that line with the
+// elliptical wall below tactical for each offset across the tray and seat.
+export function wingPose(side){return [side*1.575,commandY,commandZ-.36,side*.435]}
+export function wingDepth(outward){
+  const [x,,z,a]=wingPose(1),c=Math.cos(a),s=Math.sin(a);
+  const u=(x+outward*c)/rail.width,v=(z-rail.centre-outward*s)/rail.length;
+  const dx=s/rail.width,dz=c/rail.length;
+  const A=dx*dx+dz*dz,B=u*dx+v*dz,C=u*u+v*v-1;
+  return (Math.sqrt(B*B-A*C)-B)/A;
+}
 export const bulwark=[[3.96,3.67],[4.209,4.619],[4.39,5.67],[4.46,6.741],[4.426,7.802],[4.38,8.23]];
 const landing=bulwark.at(-1);
-export function ramp(z){
-  const k=Math.max(0,Math.min(1,(z-rampStart)/(landing[1]-rampStart)));
-  // Ease both ends into the level carpet. Keep a steady grade in between.
+export const rampStart=bulwark[0][1],railStart=rail.centre+rail.length*Math.cos(rail.sweep);
+const railTipX=rail.width*Math.sin(rail.sweep),rampEnd=bulwark.at(-2)[1];
+function blend(t){
+  const k=Math.max(0,Math.min(1,t));
+  return k*k*(3-2*k);
+}
+// The climb starts at the forward doors along the sidewalls. Fan its
+// start back to the tips of the rail, leaving a level approach from helm.
+export function ramp(z,x=3.3){
+  const across=blend((Math.abs(x)-railTipX)/(3.3-railTipX));
+  const start=railStart+(rampStart-railStart)*across;
+  const k=Math.max(0,Math.min(1,(z-start)/(rampEnd-start)));
   const d=.09;
   const rise=k<d?k*k/(2*d):k>1-d?1-d-(1-k)**2/(2*d):k-d/2;
   return aftRise*rise/(1-d);
+}
+// Descend only inside the horseshoe. All pedestals stand on the flat
+// part of the well, while both ends of the transition meet level carpet.
+export function wellFloor(z){
+  if(z<=railStart)return 0;
+  return commandY*blend((z-railStart)/(6.65-railStart));
 }
 export function wellWidth(z){
   return rail.width*Math.sqrt(Math.max(0,1-((z-rail.centre)/rail.length)**2));
@@ -1085,7 +1108,8 @@ export function wellWidth(z){
 export function bridgeFloor(x,z){
   // The Head sits around the end of the lockers, above the ramp beside it.
   if(z>=headReturn[1]&&x>deckEdge(z))return aftRise;
-  return z<rail.centre+rail.length&&Math.abs(x)<wellWidth(Math.max(z,rampStart))?0:ramp(z);
+  if(z>=railStart&&z<rail.centre+rail.length&&Math.abs(x)<wellWidth(z))return wellFloor(z);
+  return ramp(z,x);
 }
 export function deckHeight(x,z){
   return onBridge(x,z)?bridgeFloor(...toBridge(x,z)):0;
@@ -1100,7 +1124,7 @@ export const forwardStarboard=[[2.79,.93],[3.29,1.035],[3.842,1.277],[4.78,3.104
 // Keep the door spans flat, rounding only the upholstered returns. Record
 // the two edges of each opening before trimming its adjacent corners.
 function lobby(vertices,cuts,entries){
-  const outline=[vertices[0]],walk=[vertices[0]],openings=[];
+  const outline=[vertices[0]],walk=[vertices[0]],openings=[],corners=[];
   const mix=(p,q,t)=>p.map((x,k)=>x+(q[k]-x)*t);
   const length=(p,q)=>Math.hypot(q[0]-p[0],q[1]-p[1]);
   for(let i=0;i<vertices.length-1;i++){
@@ -1116,6 +1140,7 @@ function lobby(vertices,cuts,entries){
     for(let j=0;j<=12;j++){
       const t=j/12;
       const p=mix(mix(start,b,t),mix(b,end,t),t);
+      if(j===6)corners.push(outline.length);
       outline.push(p);
       if(cut>=.17)walk.push(p);
     }
@@ -1123,7 +1148,7 @@ function lobby(vertices,cuts,entries){
     // loop. Intersect the two flat wall runs at those corners instead.
     if(cut<.17)walk.push(b);
   }
-  return {outline,openings,walk};
+  return {outline,openings,walk,corners};
 }
 // Walk each wall with the inside of the room to the left of the run.
 export const readyLobby=lobby(forwardPort.slice().reverse(),[.241,.465,.287],
@@ -1231,22 +1256,23 @@ export const bridgeViews=bridgePoints.map(([name,x,h,z,,yaw],i)=>{
   return [name,eye,toOffice(x+Math.sin(a),eye[1]-(i===13?.52:i===12?.34:i===4?.153:.107),z-Math.cos(a)),
     i===10||i===5?90:i===12?91:i===4?78:i===2?78:65,String(i).padStart(2,'0')];
 });
-bridgeViews.unshift(['Captain’s chair',toOffice(0,1.212,commandZ-.112),toOffice(0,1.34,0),69]);
-bridgeViews.push(['Science stations',toOffice(-1.74,1.94,9.202),toOffice(.53,1.69,11.54),62],
+bridgeViews.unshift(['Captain’s chair',toOffice(0,commandY+1.212,commandZ-.112),toOffice(0,1.34,0),69]);
+bridgeViews.push(['Science stations',toOffice(-1.74,aftRise+1.495,9.202),toOffice(.53,aftRise+1.245,11.54),62],
   ['Helm',toOffice(.809,1.17,3.41),toOffice(.71,.82,.08),72],
   ['From the lobby',toOffice(-3.871,1.896,2.12),toOffice(.38,1.176,6.64),73],
-  ['Command trio',toOffice(0,1.484,4.301),toOffice(0,1.021,7.664),65],
-  ['Arm controls',toOffice(0,1.37,commandZ),toOffice(0,.74,commandZ-.305),86],
+  ['Command trio',toOffice(0,1.5,4.73),toOffice(0,commandY+.88,7.65),62],
+  ['Arm controls',toOffice(0,commandY+1.37,commandZ),toOffice(0,commandY+.74,commandZ-.305),86],
   ['Ceiling',toOffice(.066,1.8,9.661),toOffice(0,3.61,5.79),77],
-  ['Aft bank',toOffice(0,1.823,8.398),toOffice(0,1.706,11.22),86],
+  ['Aft bank',toOffice(0,aftRise+1.378,8.398),toOffice(0,aftRise+1.261,11.22),86],
   ['Flight consoles',toOffice(2.86,1.393,4.326),toOffice(.258,.783,2.981),67],
   ['Viewer surround',toOffice(-1.855,1.538,3.27),toOffice(.121,1.583,.176),69],
-  ['Wing console',toOffice(.302,1.196,5.628),toOffice(1.503,.623,7.158),53],
-  ['Port ramp aft',toOffice(-3.239,1.943,7.713),toOffice(-.9,1.495,10.615),76],
-  ['Conference lobby',toOffice(2.79,1.912,7.231),toOffice(4.115,1.653,9.98),67],
-  ['Lift lobby',toOffice(-1.72,1.975,9.167),toOffice(-4.043,1.646,9.518),67],
-  ['Head door',toOffice(4.297,1.975,9.389),toOffice(headSeam[0],1.696,headSeam[1]),72],
-  ['Station lights',toOffice(0,1.53,.94),toOffice(0,.58,3.45),71]);
+  ['Wing console',toOffice(.491,1.31,5.375),toOffice(1.51,commandY+.658,7.571),39],
+  ['Port ramp aft',toOffice(-3.239,bridgeFloor(-3.239,7.713)+1.57,7.713),toOffice(-.9,aftRise+1.05,10.615),76],
+  ['Conference lobby',toOffice(2.79,bridgeFloor(2.79,7.231)+1.61,7.231),toOffice(4.115,aftRise+1.208,9.98),67],
+  ['Lift lobby',toOffice(-1.72,aftRise+1.53,9.167),toOffice(-4.043,aftRise+1.201,9.518),67],
+  ['Head door',toOffice(4.297,aftRise+1.53,9.389),toOffice(headSeam[0],aftRise+1.251,headSeam[1]),72],
+  ['Station lights',toOffice(0,1.53,.94),toOffice(0,.58,3.45),71],
+  ['Wing displays',toOffice(1.51,commandY+1.38,7.87),toOffice(1.646,commandY+.69,7.514),62]);
 
 // Enter perpendicular to the doorway, then bend around the port pilot's seat.
 export const crossingTime=9.6;
@@ -1494,7 +1520,33 @@ export function bridgeDisplays(s){
     }
     rect(10,583,253,28,'#89d2e1',14);
   }));
-  return {artwork,displays,wings,pads,keyboards,apron,key,tactical,status,arm};
+  // Two short displays climb each command console. Keep the diagrams
+  // and key rows separate so neither runs across the join in the glass.
+  const commandDisplays=[
+    artwork(420,356,p=>{
+      const {rect,type}=p;
+      rect(12,12,234,34,ivory,12);type('SYSTEM STATUS',29,36,22,ink);
+      rect(255,12,152,34,cool,12);
+      data(p,14,61,244,182,4,6,8);
+      for(let j=0;j<6;j++)rect(273,63+29*j,85+(j*29)%49,19,j%3?cool:gold,4);
+      for(let j=0;j<5;j++){
+        const x=13+j*80;
+        rect(x,259,74,53,chips[j],8);type(String(310+j*17),x+12,293,23,ink);
+        rect(x,322,74,18,chips[5-j],7);
+      }
+    }),
+    artwork(384,454,p=>{
+      const {rect,type,oval,c}=p;
+      rect(14,16,356,35,cool,13);type('COMMAND',34,42,23,ink);
+      c.lineWidth=4;
+      for(let i=0;i<4;i++)oval(156,174,47+i*19,47+i*19,i%2?ivory:cool);
+      rect(39,172,234,4,gold);rect(154,65,4,218,gold);
+      for(let i=0;i<7;i++)rect(282,72+29*i,83,21,chips[i],5);
+      rect(13,293,357,8,ivory,4);
+      data(p,15,315,356,131,5,4,4);
+    })
+  ];
+  return {artwork,displays,wings,pads,keyboards,apron,key,tactical,status,arm,commandDisplays};
 }
 
 // One decal per leaf. The two pale rules beside the joint and the deck
@@ -1519,7 +1571,7 @@ export function deckLabel(s,parent,sign,label,x,y,z,reverse=false){
 // All stations face toward -Z except the aft workstations. Build them in
 // bridge space so the same objects work in the forward and reverse views.
 export function buildStations(s,root,colors,panels){
-  const {T,group,patch,mat,box,rod,tube,plane,lathe,extrude,shadow,glow,pi}=s;
+  const {T,group,patch,mat,box,tube,plane,lathe,extrude,shadow,glow,pi}=s;
   const {pads}=panels;
   const {casework,umber,walnut,leather,welt,light,seal,steel}=colors;
   function panel(parent,x,y,z,w,h,angle,image){
@@ -1697,36 +1749,10 @@ export function buildStations(s,root,colors,panels){
   for(const side of [-1,1]){
     helm(side);
     seat(group(root,...officerPose(side)),'officer');
-    const jump=group(root,side*2.026,0,6.971,pi+side*.47);
-    box(jump,umber,side*.086,.336,-.009,.375,.088,.352,.017);
-    box(jump,welt,0,.369,-.01,.44,.107,.49,.05);
-    box(jump,leather,0,.43,.019,.456,.12,.51,.058);
-    rod(jump,hide,.059,[-.212,.498,-.207],[.212,.498,-.207]);
-    // The two small consoles have a slanted backlit foot and a rising
-    // display above a shallow, horizontal black tray.
-    const desk=group(root,side*1.579,0,7.069,pi+side*.528);
-    shadow(desk,0,.009,-.164,.681,1.036,.92,true);
-    box(desk,soleMat,0,.016,-.256,.354,.032,.504,.014);
-    profile(desk,cheek,0,.301,[[-.477,.018],[-.058,.018],[.411,.625],
-      [.334,.703],[.254,.717],[-.111,.491],[-.453,.497]],.018);
-    const lens=new T.Shape();
-    lens.moveTo(.155,.012);
-    lens.quadraticCurveTo(.248,.012,.191,.108);
-    lens.lineTo(.005,.357);lens.quadraticCurveTo(-.024,.393,-.071,.393);
-    lens.lineTo(-.267,.393);lens.lineTo(.013,.044);
-    lens.quadraticCurveTo(.032,.012,.081,.012);lens.closePath();
-    const lamp=extrude(desk,light,lens,.339,0,.008);
-    lamp.rotation.y=pi/2;lamp.position.x=-.1695;
-    glow(desk,0,.197,.184,.559,.594,.175,0xe3ffff);
-    box(desk,hide,0,.659,.333,.332,.148,.179,.045).rotation.x=.747;
-    profile(desk,casework,0,.313,[[-.445,.464],[.266,.464],[.41,.619],[.288,.751],[-.099,.519],[-.445,.495]],.013);
-    const screen=group(desk,0,.656,.09,pi);
-    panel(screen,0,0,0,.282,.429,Math.atan2(.232,.387)-pi/2,panels.keyboards[side<0?0:4]);
-    box(desk,seal,0,.524,-.281,.306,.024,.302,.011);
-    box(desk,umber,0,.491,-.453,.295,.019,.009,.004);
-    for(const j of [-1,1])box(desk,umber,j*.164,.479,.006,.005,.009,.437);
+    commandWing(s,group(root,...wingPose(side)),side,{casework,cheek,hide,welt,leather,umber,
+      wingLamp:colors.wingLamp,soleMat,seal,steel},panels.commandDisplays);
   }
-  seat(group(root,0,0,commandZ,pi),'captain');
+  seat(group(root,0,commandY,commandZ,pi),'captain');
 
   // The horseshoe wraps past a semicircle. Its ends turn in and taper to
   // the carpet. The work surface slopes down towards the standing operator.
@@ -1747,11 +1773,11 @@ export function buildStations(s,root,colors,panels){
   }
   patch(root,colors.riser,154,1,(u,v)=>{
     const [x,,z]=railPoint(curve(u),.5);
-    return [x,ramp(z)*v-.002,z];
+    return [x,v?ramp(z,x):wellFloor(z)-.002,z];
   });
   tube(root,umber,.019,Array.from({length:89},(_,i)=>{
     const [x,,z]=railPoint(curve(i/88),.5);
-    return [x,ramp(z),z];
+    return [x,ramp(z,x),z];
   }),false,144);
   // The support flares from the well into the curved, pitched underside
   // of the rail. Sample at both edges and across its full depth so there
@@ -1761,7 +1787,7 @@ export function buildStations(s,root,colors,panels){
     const a=(2*u-1)*(.134+.102*flare);
     const [x,y,z]=railPoint(a,.012+.976*v,.069);
     const footZ=rail.centre+rail.length+(v-.5)*.498;
-    return [x,t*y,footZ+(z-footZ)*(.22+.78*flare)];
+    return [x,commandY+t*(y-commandY),footZ+(z-footZ)*(.22+.78*flare)];
   }
   for(const j of [0,1]){
     patch(root,colors.hull,36,32,(u,t)=>brace(u,j,t));
@@ -1783,6 +1809,118 @@ export function buildStations(s,root,colors,panels){
   }
 
   buildAftStations(s,root,colors,panels);
+}
+
+function commandWing(s,desk,side,materials,displays){
+  const {T,pi,box,plane,extrude,shadow,glow,group}=s;
+  const {casework,cheek,hide,welt,leather,umber,wingLamp,soleMat,seal,steel}=materials;
+  desk.name='Wing console';
+  // Extend the front assembly along its own axis. The tray and base span
+  // the extra distance while the jump seat stays against the riser.
+  const reach=.15;
+  const nose=group(desk,0,0,-reach);
+  shadow(desk,0,.008,.157-reach/2,.612,1.025+reach,.86,true);
+  shadow(desk,side*.378,.007,.276,.844,.828,.54);
+
+  // Work in side elevation, then narrow the extrusion towards the upper
+  // glass. The lamp and case share the same rake all the way to the foot.
+  const halfWidth=y=>.136-.038*y-.031*Math.max(0,y-.5);
+  const front=y=>-.025-.56*y;
+  function tapered(part,margin=0){
+    part.updateMatrix();
+    const geo=part.geometry.applyMatrix4(part.matrix);
+    part.position.set(0,0,0);part.rotation.set(0,0,0);
+    const p=geo.attributes.position;
+    for(let i=0;i<p.count;i++)p.setX(i,p.getX(i)*(halfWidth(p.getY(i))-margin)/.125);
+    geo.computeVertexNormals();
+    return part;
+  }
+  function profile(m,points,r,margin=0){
+    const path=new T.Shape();
+    path.moveTo(-points[0][0],points[0][1]);
+    for(const [z,y,toZ,toY] of points.slice(1)){
+      if(toZ===undefined)path.lineTo(-z,y);
+      else path.quadraticCurveTo(-z,y,-toZ,toY);
+    }
+    path.closePath();
+    const part=extrude(nose,m,path,.25-2*r,0,r);
+    part.rotation.y=pi/2;part.position.x=r-.125;
+    return tapered(part,margin);
+  }
+  const sole=extrude(nose,soleMat,s.rounded(0,0,.265,.38+reach,.022),.026,0,.005);
+  sole.rotation.x=-pi/2;sole.position.set(0,.005,.126+reach/2);
+  profile(cheek,[[front(.054),.054],[front(.476),.476],[.312+reach,.476],[.267+reach,.054]],.024);
+  // Round both front-to-side corners of the diffuser in one continuous
+  // piece. Fade the light slightly as it turns onto the two cheeks.
+  const lamp=profile(wingLamp,[[front(.064)-.004,.064],[front(.293)-.004,.293],
+    [-.165,.293],[-.141,.293,-.118,.267],[.034,.11],
+    [.082,.064,.028,.064]],.027,-.004);
+  lamp.name='Wing lamp';
+  const {position,uv}=lamp.geometry.attributes;
+  for(let i=0;i<position.count;i++){
+    const across=Math.abs(position.getX(i))/(halfWidth(position.getY(i))+.004);
+    uv.setXY(i,.99*across,.5);
+  }
+  const halo=glow(nose,0,.18,front(.18)-.035,.429,.508,.14,0xd5f6ff);
+  halo.rotation.order='YXZ';halo.rotation.y=pi;halo.rotation.x=Math.atan(.56);
+
+  // A single inclined face carries two independent, flush panes. The
+  // upper corners of each pane follow the same taper as the housing.
+  const foot=[.057,.524],peak=[-.274,.804];
+  const run=foot[0]-peak[0],rise=peak[1]-foot[1],length=Math.hypot(run,rise);
+  const angle=-Math.atan2(run,rise);
+  profile(umber,[[-.303,.498],[.054,.498],[.054,.515],[-.313,.515]],.003,.004);
+  const bevel=.021;
+  profile(casework,[foot,peak,[-.374,.69],[-.413,.645,-.382,.595],[-.329,.529]],bevel);
+  for(const [i,lo,hi] of [[0,.025,.447],[1,.477,.973]]){
+    const t=(lo+hi)/2,y=foot[1]+rise*t,z=foot[0]-run*t,h=(hi-lo)*length;
+    const inset=(d,m)=>[0,y+d*run/length,z+d*rise/length,.25,h-m];
+    const bezel=box(nose,seal,...inset(bevel+.001,0),.012,.005);
+    bezel.rotation.x=angle;tapered(bezel,.01);
+    const glass=plane(nose,displays[i],...inset(bevel+.008,.014));
+    glass.rotation.x=angle;tapered(glass,.018).name='Command display';
+  }
+  for(const sign of [-1,1]){
+    const tag=group(nose,sign*halfWidth(.568),.568,-.289,sign*pi/2);
+    tag.rotation.order='YXZ';tag.rotation.x=-Math.atan(.069);
+    box(tag,umber,0,0,0,.078,.026,.004,.002);
+    box(tag,steel,0,0,.002,.063,.009,.001);
+  }
+
+  // Plan view of a shelf or cushion. The rear edge follows the elliptical
+  // riser, leaving a narrow reveal all the way around the curved end.
+  function shelf(m,left,right,nose,gap,y,height,fillet,r,flare=0){
+    const path=new T.Shape();
+    const edge=x=>wingDepth(x)-gap;
+    const point=(x,z)=>[side*x,-z];
+    path.moveTo(...point(left,nose+r));
+    path.quadraticCurveTo(...point(left,nose),...point(left+r,nose));
+    path.lineTo(...point(right-r,nose));
+    path.quadraticCurveTo(...point(right,nose),...point(right,nose+r));
+    const outer=right+flare;
+    path.lineTo(...point(outer,edge(outer)-r));
+    path.quadraticCurveTo(...point(outer,edge(outer)),...point(outer-r,edge(outer-r)));
+    for(let i=1;i<=24;i++){
+      const x=outer-r-(outer-left-2*r)*i/24;
+      path.lineTo(...point(x,edge(x)));
+    }
+    path.quadraticCurveTo(...point(left,edge(left)),...point(left,edge(left)-r));
+    path.closePath();
+    const part=extrude(desk,m,path,height-2*fillet,0,fillet);
+    part.rotation.x=-pi/2;part.position.y=y+fillet;
+    return part;
+  }
+  shelf(casework,-.11,.111,.067-reach,.026,.46,.06,.008,.021,.119).name='Wing tray';
+  shelf(seal,-.093,.097,.089-reach,.049,.519,.005,.002,.012,.108);
+  shelf(umber,.115,.572,.161,.067,.296,.074,.014,.037);
+  shelf(welt,.133,.616,.126,.049,.338,.085,.023,.048);
+  shelf(leather,.164,.598,.147,.071,.366,.144,.049,.059).name='Jump seat';
+
+  // The padded divider rises between the black tray and the outboard
+  // seat, angling out to meet the wall behind the sitter.
+  const arm=group(desk,side*.162,0,.094,side*.243);
+  box(arm,hide,0,.491,.221,.087,.239,.45,.039);
+  box(arm,leather,0,.61,.218,.104,.134,.469,.05).name='Jump seat arm';
 }
 
 // At the rear the five desks are almost straight across, with a short
@@ -2045,6 +2183,10 @@ export function makeBridge(s,walnut){
   const root=group(scene,...bridgeOrigin,bridgeYaw),shell=group(root),ceiling=group(root);
   const panels=bridgeDisplays(s);
   const light=basic(0xd7fbff),luminous=basic(0xfff8df,null,{side:T.DoubleSide});
+  const wingLamp=basic(0xffffff,texture(128,4,(c,w,h)=>{
+    gradient(c,w,h,[[0,'#fff'],[.78,'#fff'],[.92,'#f8fcff'],[1,'#adc9d8']],true);
+  }));
+  wingLamp.color=light.color;
   const seal=mat(0x151020,.24),steel=mat(0xbeaa8b,.32,null,{metalness:.48});
   const umber=mat(0x553429,.47),casework=mat(0xd8b483,.53);
   const leather=textile(0xf4ca8d),welt=textile(0xd1a069);
@@ -2056,7 +2198,7 @@ export function makeBridge(s,walnut){
   const hull=mat(0xd6b17a,.64,null,{side:T.DoubleSide}),edge=mat(0xb08a5b,.49);
   const riser=textile(0x79152d);
   riser.side=walnut.side=T.DoubleSide;
-  buildStations(s,shell,{casework,umber,walnut,leather,welt,porcelain,light,luminous,seal,steel,riser,hull},panels);
+  buildStations(s,shell,{casework,umber,walnut,leather,welt,porcelain,light,wingLamp,luminous,seal,steel,riser,hull},panels);
 
   const reverse=points=>points.slice().reverse();
   const carpet=texture(1536,1536,(c,w,h)=>{
@@ -2094,19 +2236,20 @@ export function makeBridge(s,walnut){
   const rearOutline=[...aftPort,[-2.72,10.85],...aftJoints.slice(1,-1).map(i=>aftSection(i,-.042)),
     [2.72,10.85],...reverse(aftStarboard)];
   // The lip of the curved well, carpet seam and ramp follow the same arc.
-  const join=rampStart;
   const cut=rail.centre+rail.length;
   const split=Math.acos((bulwark.at(-1)[1]-rail.centre)/rail.length);
   const abeam=a=>rail.centre+rail.length*Math.cos(a);
   function strip(side,steps,sample,outer){
-    carpetUV(patch(shell,floor,2,steps,(u,v)=>{
-      const z=sample(v),well=z>=cut?0:wellWidth(Math.max(z,join));
+    // Sample across the slope too. At the forward end the outer edge
+    // has started rising while the inner edge is still level with helm.
+    carpetUV(patch(shell,floor,side?32:2,steps,(u,v)=>{
+      const z=sample(v),well=z>=cut?0:wellWidth(Math.max(z,railStart));
       const x=side?side*(well+(outer(z)-well)*u):well*(2*u-1);
-      return [x,side?ramp(z):0,z];
+      return [x,side?ramp(z,x):wellFloor(z),z];
     }));
   }
   for(const j of [-1,0,1]){
-    strip(j,42,t=>3.67+t*(join-3.67),deckEdge);
+    strip(j,42,t=>rampStart+t*(railStart-rampStart),deckEdge);
     strip(j,112,t=>abeam(rail.sweep-t*(rail.sweep-split)),deckEdge);
   }
   // Finish the cutout in the forward edge of the raised aft carpet.
@@ -2226,6 +2369,7 @@ export function makeBridge(s,walnut){
     patch(g,edge,20,1,(u,v)=>[(u-.5)*w,2.5,depth(u)-.07+.098*v]);
   }
   const lockerHeight=1.491;
+  const seam=mat(0x452d24,.82);
   const displayTop=.93,displayHeight=displayTop+lockerHeight/2,displayY=displayTop-displayHeight/2;
   for(const sign of [-1,1]){
     for(let i=0;i<bulwark.length-1;i++){
@@ -2239,6 +2383,13 @@ export function makeBridge(s,walnut){
       if(!i){
         box(bank,seal,0,displayY,.013,.69,displayHeight,.075,.035);
         plane(bank,sign<0?schematic:plaque,0,displayY,.052,.656,displayHeight-.061);
+        // Narrow joints flank the ship graphic and plaque, from the
+        // local slope of the carpet to the underside of the light strip.
+        for(const x of [-.398,.398]){
+          const z=g.position.z-x*Math.sin(g.rotation.y);
+          const bottom=ramp(z),top=2.486;
+          box(g,seam,x,(top+bottom)/2,0,.014,top-bottom,.009,.002).name='Sidewall seam';
+        }
       }else if(i<4){
         const width=w-.042;
         box(bank,casework,0,0,.006,w-.006,1.556,.066,.026);
@@ -2391,7 +2542,8 @@ export function makeBridge(s,walnut){
     grid(0,across);grid(1,deep);
   }
   function bay({outline,openings},base,bow,across,deep){
-    const parent=group(shell,0,base),top=base?2.434:2.495;
+    // Keep the light grid under the fixed ceiling as the landing rises.
+    const parent=group(shell,0,base),top=base?2.879-base:2.495;
     let start=0;
     for(const {label,index} of openings){
       padded(parent,outline.slice(start,index+1),top,false);
@@ -2406,6 +2558,14 @@ export function makeBridge(s,walnut){
   }
   bay(readyLobby,0,-.213,4,3);
   bay(escapeLobby,0,-.173,5,1);
+  // Each bend in the emergency pod alcove divides the padded courses.
+  // Carry the joint through the header, stopping below the ceiling trim.
+  for(const i of escapeLobby.corners){
+    const [x,z]=escapeLobby.outline[i];
+    const [a,b]=escapeLobby.outline[i-1],[c,d]=escapeLobby.outline[i+1];
+    const joint=group(shell,x,0,z,Math.atan2(b-d,c-a));
+    box(joint,seam,0,1.274,.006,.014,2.356,.017,.003).name='Pod divider';
+  }
   bay(liftLobby,aftRise,-.065,4,1);
   bay(conferenceLobby,aftRise,-.112,5,3);
   const joint=forwardPort[2];
@@ -2416,7 +2576,7 @@ export function makeBridge(s,walnut){
     const post=new T.Shape([...jamb,...(side>0?
       [[2.576,10.702],[3.129,10.728]]:[[-3.129,10.728],[-2.576,10.702]])]
       .map(([x,z])=>new T.Vector2(x,-z)));
-    const upright=extrude(shell,hull,post,2.478,0,.017);
+    const upright=extrude(shell,hull,post,2.923-aftRise,0,.017);
     upright.rotation.x=-pi/2;upright.position.y=aftRise;
     keypad(group(g,0,.109,.018),0,1.928);
     // Return from the low locker cove to the raised lobby in a curve.
@@ -3396,11 +3556,12 @@ export function makeReadyRoom(T){
         outgoingLight+=stripLevel*diffuse*vec3(.27,.32,.41)*edgeLight*exp(-5.*abs(y-2.43));
         // Local spill from the warm cove at the top of the science bank.
         float cove=smoothstep(9.92,10.25,aft)*(1.-smoothstep(2.23,2.72,port));
-        outgoingLight+=stripLevel*diffuse*vec3(.92,.82,.56)*cove*exp(-9.*abs(y-2.691));
+        float aboveDeck=y-${aftRise};
+        outgoingLight+=stripLevel*diffuse*vec3(.92,.82,.56)*cove*exp(-9.*abs(aboveDeck-2.246));
         float landing=smoothstep(8.2,9.1,aft)*smoothstep(2.94,3.64,port);
         outgoingLight+=stripLevel*diffuse*vec3(.43,.38,.29)*landing*exp(-1.21*abs(y-2.68));
         // Contact shadow underneath the counter and at the deck edge.
-        outgoingLight*=1.-cove*(.43*exp(-15.*abs(y-1.249))+.36*exp(-10.*abs(y-.445)));
+        outgoingLight*=1.-cove*(.43*exp(-15.*abs(aboveDeck-.804))+.36*exp(-10.*abs(aboveDeck)));
       }
       if(roughness>.85)outgoingLight+=.065*sqrt(diffuse)*rim*rim;
       if(roughness<.57){

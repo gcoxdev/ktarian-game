@@ -227,7 +227,33 @@ export function bridgeDisplays(s){
     }
     rect(10,583,253,28,'#89d2e1',14);
   }));
-  return {artwork,displays,wings,pads,keyboards,apron,key,tactical,status,arm};
+  // Two short displays climb each command console. Keep the diagrams
+  // and key rows separate so neither runs across the join in the glass.
+  const commandDisplays=[
+    artwork(420,356,p=>{
+      const {rect,type}=p;
+      rect(12,12,234,34,ivory,12);type('SYSTEM STATUS',29,36,22,ink);
+      rect(255,12,152,34,cool,12);
+      data(p,14,61,244,182,4,6,8);
+      for(let j=0;j<6;j++)rect(273,63+29*j,85+(j*29)%49,19,j%3?cool:gold,4);
+      for(let j=0;j<5;j++){
+        const x=13+j*80;
+        rect(x,259,74,53,chips[j],8);type(String(310+j*17),x+12,293,23,ink);
+        rect(x,322,74,18,chips[5-j],7);
+      }
+    }),
+    artwork(384,454,p=>{
+      const {rect,type,oval,c}=p;
+      rect(14,16,356,35,cool,13);type('COMMAND',34,42,23,ink);
+      c.lineWidth=4;
+      for(let i=0;i<4;i++)oval(156,174,47+i*19,47+i*19,i%2?ivory:cool);
+      rect(39,172,234,4,gold);rect(154,65,4,218,gold);
+      for(let i=0;i<7;i++)rect(282,72+29*i,83,21,chips[i],5);
+      rect(13,293,357,8,ivory,4);
+      data(p,15,315,356,131,5,4,4);
+    })
+  ];
+  return {artwork,displays,wings,pads,keyboards,apron,key,tactical,status,arm,commandDisplays};
 }
 
 // One decal per leaf. The two pale rules beside the joint and the deck
