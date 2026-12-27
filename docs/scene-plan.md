@@ -28,10 +28,12 @@ Use this at 25→26, 31→32, 37→38, 42→43, 46→47 and 47→48. On leaving 
 
 Open [Picard’s ready room](../picard-lab.html) and choose **Play handoff**. The selected office view stands in for the previous wearer. Choose **Blink**, **Fade** or **Cut** to replay the switch. The timeline lets you inspect the [shelf](images/picard-shelf.png) at 9.7 seconds, the [pickup](images/picard-pickup.png) at 10.7, the beams at 17.9 and the [playing angle](images/picard-chair.png) at 18.8. Playing through the end launches level 32 in the lab. This practice round starts with a fresh score and three tries. Carrying progress between rooms is still part of the integration plan.
 
+Open [Ten-Forward](../ten-forward-lab.html) and choose **Play level 38** to test the next wearer's view during the walk. The practice board is live from the port entrance. **Walk to seat** lets you review the same camera movement separately. The camera reaches the two steps at about 3.2 seconds and settles into the centre window bay at 6.4 seconds.
+
 ## Integration order
 
 1. Review the room pan, pickup and playable view in the lab. Then test the starfield match and the two routes through the quarters. Target about 10–12 seconds for the first tour and 2–3 seconds for later switches without a tour or headset pickup.
 2. Give every location an entry, a playing pose or path, and an exit. Route the existing level-clear event through that sequence once. Finish scoring and clear old shots before moving. Keep one game session with the same mode, score, records and normal per-level rules. Freeze the timer, spawning, input and miss penalties while play is unavailable.
 3. Draw the playfield in its existing camera space, independent of the background camera. Keep its scale, angle and aim fixed during the Ten Forward walk. Preserve the level 47 shortcut and the existing lift travel.
-4. Build Ten Forward and review the bridge practice view, then package the approved scenes into the offline game. Retain only the current scene and the incoming scene during a handoff. Release unused resources and cancel pending callbacks on restart or exit.
+4. Review the Ten-Forward walk and bridge practice view, then package the approved scenes into the offline game. Retain only the current scene and the incoming scene during a handoff. Release unused resources and cancel pending callbacks on restart or exit.
 5. Verify both game modes at every boundary, including skip, pause, restart, held input, wide and narrow screens, and level 49. Skip should land exactly on the next playable pose. Reduced motion should go directly to the seated or stationary view with a brief fade. Never charge timed play for a tour.

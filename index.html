@@ -5030,7 +5030,7 @@
     const gameLayer = document.documentElement.hasAttribute('data-game-layer');
     // A lab can start mid-game for practice without recording scores.
     const previewLevel = gameLayer ? Number(window.frameElement?.dataset.previewLevel) : 1;
-    const startLevel = [32, 48].includes(previewLevel) ? previewLevel : 1;
+    const startLevel = [32, 38, 48].includes(previewLevel) ? previewLevel : 1;
     const preview = {
       active: new URLSearchParams(location.search).get('preview') === 'cones',
       lift: new URLSearchParams(location.search).get('preview') === 'lift',

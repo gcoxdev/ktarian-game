@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ten-Forward · Scene Lab</title>
+<!-- fonts -->
+<style>
+<!-- styles -->
+:root{--peach:#ffbf86;--muted:#bfb9c9;--ink:#14131b;--surface:#22202b}
+.brand{letter-spacing:.025em;font-size:16px}
+#loading{position:absolute;inset:0;display:grid;place-items:center;background:var(--surface);z-index:3}
+#stage.plan #view{cursor:crosshair}
+#mapPins{position:absolute;inset:0;pointer-events:none}
+#mapPins button{position:absolute;transform:translate(-50%,-50%);pointer-events:auto;
+  border-radius:50%;border:1px solid #ffe2bf;width:21px;height:21px;background:#211a1a;
+  padding:0;box-shadow:0 1px 6px #1b141b99}
+#mapPins button::after{content:"";width:8px;height:8px;background:#ffcb78;border-radius:50%}
+#mapPins button:is(:hover,:focus-visible){outline:2px solid var(--peach);z-index:1}
+#cutaway label{display:flex;align-items:center;gap:7px;margin-top:12px;font-size:14px}
+#stage.pano #view{cursor:zoom-in}
+#panoramas{margin:10px 0 0}
+#panoramas.aboard{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px}
+#panoramas.aboard button{height:30px}
+#stage.gaming :is(#movement,#navHelp){display:none}
+#panoramas button{padding:0}
+#compare{margin-bottom:17px}
+#compare p{margin-top:8px}
+#stage.cinematic #view{cursor:default}
+#time{flex:1;accent-color:var(--peach)}
+#play{min-width:85px}
+#chapters{grid-template-columns:repeat(2,minmax(0,1fr))}
+#chapters button{gap:2px}
+aside section:first-of-type, #compare, #cutaway{border:0;padding-top:0;margin-top:0}
+#framing,#route{margin-bottom:18px}
+#transport{margin-top:7px;flex-wrap:wrap}
+#stage.gaming~#transport{display:none}
+#skip{margin-top:12px;width:100%}
+#actions{display:grid;grid-template-columns:1fr;gap:7px}
+#actions button{width:100%}
+#shortcuts{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:16px}
+#shortcuts button{font-size:14px;padding:0 5px}
+@media(max-width:480px){#transport{gap:7px;padding:9px}#transport output{font-size:12px}#time{order:4;flex-basis:100%}}
+@media(max-width:1100px){.brand small{display:none}}
+@media(max-width:940px){.brand{font-size:14px;gap:5px}header nav button{padding:0 10px}}
+@media(max-width:500px){.brand{font-size:12px}.brand svg{width:24px}header{padding:10px;gap:5px}.actions button{padding:0 6px}#play{min-width:56px}#transport output{min-width:4em}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <svg viewBox="0 0 40 40" aria-hidden="true" fill="none" stroke="var(--peach)" stroke-width="1.9">
+      <ellipse cx="20" cy="21" rx="19" ry="6" transform="rotate(-38 20 21)"/>
+      <circle cx="20" cy="21" r="12"/><path fill="var(--peach)" stroke="none" d="M31 0q0 6 6 6-6 0-6 6 0-6-6-6 6 0 6-6"/>
+    </svg>Ten-Forward <small>SCENE LAB</small>
+  </div>
+  <nav aria-label="Workspace">
+    <button data-mode="walk" aria-pressed="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m16 8-2 6-6 2 2-6z"/></svg>Explore</button>
+    <button data-mode="plan"><svg viewBox="0 0 24 24"><path d="M3 3h18v18H3zM10 3v10M10 18v3M15 11h6"/></svg>Floor plan</button>
+    <button data-mode="route"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m10 8 6 4-6 4z"/></svg>Walk to seat</button>
+  </nav>
+  <div class="actions row"><button id="preview" class="primary"><svg viewBox="0 0 24 24"><path d="m6 4 13 8-13 8z"/></svg><span id="playLabel">Play level 38</span></button></div>
+</header>
+<main>
+  <article>
+    <div id="stage">
+      <canvas id="view" tabindex="0" aria-label="Ten-Forward lounge. Drag to look around, WASD to walk, Q and E for height."></canvas>
+      <div id="mapPins" role="group" aria-label="Panorama positions on Ten-Forward" hidden></div>
+      <div id="loading" role="status">Preparing Ten-Forward…</div>
+      <div class="tag" id="location"><span id="name"></span><span id="bearing"></span></div>
+      <div id="tools" class="row">
+        <button class="icon" id="focus" title="Expand view (F)" aria-label="Expand view"><svg viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></svg></button>
+      </div>
+      <div id="movement">
+        <button data-key="w" aria-label="Forward">↑</button><button data-key="a" aria-label="Strafe left">←</button>
+        <button data-key="s" aria-label="Back">↓</button><button data-key="d" aria-label="Strafe right">→</button>
+      </div>
+      <div id="navHelp"></div>
+    </div>
+    <div id="cameras">
+      <div class="row between" id="stripHead"><h2>Camera views</h2><div class="row"><span id="count"></span>
+        <button id="prev" aria-label="Previous camera" class="icon">‹</button><button id="next" aria-label="Next camera" class="icon">›</button>
+      </div></div>
+      <div id="filmstrip"></div>
+    </div>
+    <div id="transport" class="row" hidden>
+      <button class="primary" id="play">Play</button><button class="icon" id="rewind" aria-label="Restart">↺</button>
+      <input id="time" type="range" min="0" step=".01" value="0" aria-label="Walk to seat time in seconds"><output id="elapsed"></output>
+    </div>
+  </article>
+  <aside>
+    <p id="gameError" role="alert" hidden>Couldn’t start the game. Check WebGL support and try again.</p>
+    <section id="route" hidden>
+      <h1>Walk to the window</h1>
+      <p id="routeHelp">Follow the aisle from the port entrance, climb both steps and turn into a seat. Drag the timeline to inspect the route.</p>
+      <p id="practiceHelp" hidden>The board is live. Hold to aim and release to fire. The view settles beside the centre window.</p>
+      <div id="chapters"></div>
+      <button id="skip">Skip to seat</button>
+    </section>
+    <section id="compare">
+      <div class="row between"><h2>Panorama views</h2><button id="return" class="text" hidden>Exit 360°</button></div>
+      <nav id="panoramas" class="aboard" aria-label="Reference camera positions"></nav>
+      <p id="panHelp" hidden>Click the panorama to look in that direction.</p>
+    </section>
+    <section id="framing">
+      <div class="row between"><h1>Camera</h1><button id="recenter" class="text">Recenter</button></div>
+      <div id="cameraSliders"></div>
+      <div id="shortcuts"></div>
+    </section>
+    <section id="cutaway" hidden>
+      <h1>Room layout</h1><p>The windows are on the left and the bar is on the right. Select a dot for a panorama or click the floor to walk there.</p>
+      <label><input type="checkbox" id="showPins" checked> Panorama positions</label>
+    </section>
+    <section>
+      <div class="row between"><h1>Lighting</h1><button id="reset" class="text">Reset</button></div>
+      <div id="lightSliders"></div>
+    </section>
+    <section id="actions">
+      <button id="practice">Play seated</button>
+      <p>Level 38 practice uses a fresh score and three tries. The board stays steady as you move.</p>
+    </section>
+  </aside>
+</main>
+<!-- three -->
+<script id="gameSource" type="application/json"><!-- game --></script>
+<script type="module">
+<!-- code -->
+</script>
+</body>
+</html>

@@ -153,6 +153,32 @@ The fourteen numbered bridge buttons render [panoramas of the model](docs/images
 | [10](https://mijofr.github.io/st-panorama/panorama-assets/panoramas/ENTD_BRIDGE_10.webp) | Ready-room door beside the forward lift |
 | [11](https://mijofr.github.io/st-panorama/panorama-assets/panoramas/ENTD_BRIDGE_11.webp) · [12](https://mijofr.github.io/st-panorama/panorama-assets/panoramas/ENTD_BRIDGE_12.webp) · [13](https://mijofr.github.io/st-panorama/panorama-assets/panoramas/ENTD_BRIDGE_13.webp) | Helm, command chairs and overhead view |
 
+## Ten-Forward
+
+Open [Ten-Forward](ten-forward-lab.html) directly in a browser. The lounge, lights, starfield and practice game work offline. This lab previews the proposed level 38 scene separately from the main game's level progression.
+
+![Looking across the illuminated steps from the port entrance](docs/images/ten-forward-entry.png)
+
+- Drag to look around, walk with **WASD** or the arrows, and change height with **Q** and **E**. Use the camera strip for 29 views, including [the bar](docs/images/ten-forward-bar.png), [the stools](docs/images/ten-forward-stools.png), [the game tables](docs/images/ten-forward-table.png) and the [window seat](docs/images/ten-forward-seat.png). Free exploration allows moving through furniture.
+- Use **Room light** for the general lighting and **Light panels** for the fixtures, glowing tables and stair lights. For a [dimmer view](docs/images/ten-forward-dim.png), try 40% and 65% respectively. **Reset** restores both to 100%.
+- [Board games](docs/images/ten-forward-board.png) shows the red and blue pieces on the stepped board, with the three-tier glass game in the window bay behind it. [Stone panel](docs/images/ten-forward-art.png) gives a close look at the illuminated relief behind the bar.
+- [Bench curve](docs/images/ten-forward-bench.png) shows how the nine columns of tiles and the seats turn towards the doorway. [Post table](docs/images/ten-forward-post.png) shows the quarter-circle tabletop beside the window.
+- Look up in [Door light](docs/images/ten-forward-door.png) and [Ceiling beams](docs/images/ten-forward-beams.png) to see how the ceiling turns around each entrance. [Bar lights](docs/images/ten-forward-lights.png) shows the recessed row above the artwork.
+- Select [Entry detail](docs/images/ten-forward-entrance.png) to see the rounded frame inside the square recess. [Plant stand](docs/images/ten-forward-stand.png) shows the two brass supports and the gap between the reeds and the pyramid lights.
+- [Service ledge](docs/images/ten-forward-service.png) looks along the inside of the counter. [Window brace](docs/images/ten-forward-brace.png) looks through the end girder into the next bay. Only the visible section of each adjacent bay is modelled.
+- The [floor plan](docs/images/ten-forward-plan.png) places the windows on the left and the bar on the right. Select a gold dot to open a [360° view of the model](docs/images/ten-forward-pano.png), then click inside it to look in that direction. Click the floor to move there.
+- **Walk to seat** previews a 6.4-second route from the port entrance up the steps, between the drinks tables and into a chair by the centre window. Pause or scrub the timeline to check any part of the route.
+- **Play level 38** starts with [the game live during the walk](docs/images/ten-forward-active.png). The board stays fixed as the room moves. **Skip to seat** finishes the walk without interrupting play. **Play seated** and reduced motion start [at the window](docs/images/ten-forward-practice.png). Practice uses three tries and a fresh score, with no leaderboard entry.
+
+The [Trekorama floor plan](https://mijofr.github.io/st-panorama/) and its 13 panoramas guided the proportions and camera positions. Heights, headings and dimensions are estimates. The numbered buttons render local geometry. The original panoramas are available for comparison below.
+
+| References | Viewpoints |
+| --- | --- |
+| [00](https://mijofr.github.io/st-panorama/panorama-assets/panoramas/ENTD_TENFORWARD_00.webp) · [01](https://mijofr.github.io/st-panorama/panorama-assets/panoramas/ENTD_TENFORWARD_01.webp) · [02](https://mijofr.github.io/st-panorama/panorama-assets/panoramas/ENTD_TENFORWARD_02.webp) · [03](https://mijofr.github.io/st-panorama/panorama-assets/panoramas/ENTD_TENFORWARD_03.webp) | Centre aisle, entrance bays and bar corner |
+| [04](https://mijofr.github.io/st-panorama/panorama-assets/panoramas/ENTD_TENFORWARD_04.webp) · [05](https://mijofr.github.io/st-panorama/panorama-assets/panoramas/ENTD_TENFORWARD_05.webp) · [06](https://mijofr.github.io/st-panorama/panorama-assets/panoramas/ENTD_TENFORWARD_06.webp) | Raised lounge and curved bench |
+| [07](https://mijofr.github.io/st-panorama/panorama-assets/panoramas/ENTD_TENFORWARD_07.webp) · [08](https://mijofr.github.io/st-panorama/panorama-assets/panoramas/ENTD_TENFORWARD_08.webp) · [09](https://mijofr.github.io/st-panorama/panorama-assets/panoramas/ENTD_TENFORWARD_09.webp) | Looking in from the windows and out from behind the counter |
+| [10](https://mijofr.github.io/st-panorama/panorama-assets/panoramas/ENTD_TENFORWARD_10.webp) · [11](https://mijofr.github.io/st-panorama/panorama-assets/panoramas/ENTD_TENFORWARD_11.webp) · [12](https://mijofr.github.io/st-panorama/panorama-assets/panoramas/ENTD_TENFORWARD_12.webp) | Elevated corner, seated game table and end of the bar |
+
 ## Turbolift
 
 ![View from inside the turbolift toward the recessed doors and deck controls](docs/images/turbolift.png)
@@ -202,7 +228,10 @@ The door signs and route follow [the episode's deck 11 and 36 shots](https://www
 | `picard/bridge.mjs`, `picard/vault.mjs` | Bridge walls, ramps, door bays, viewer and vaulted ceiling |
 | `picard/stations.mjs`, `picard/displays.mjs` | Bridge furniture, station geometry, procedural displays and door labels |
 | `picard/panorama.mjs` | Camera positions and cylindrical projection for 360° comparison |
-| `scene-lab/studio.mjs` | Modeling, texture and material helpers shared by the quarters and ready room |
+| `ten-forward-lab.html`, `scripts/embed-ten-forward.mjs` | Standalone Ten-Forward lab and packaging script |
+| `ten-forward/plan.mjs`, `ten-forward/lab.html`, `ten-forward/lab.mjs` | Floor outline, camera positions, walk and practice controls |
+| `ten-forward/room.mjs`, `ten-forward/bar.mjs`, `ten-forward/seating.mjs` | Windows, steps, ceiling, lights, bar, furniture and tabletop games |
+| `scene-lab/studio.mjs` | Modeling, texture and material helpers shared by the quarters, bridge, ready room and lounge |
 | `scene-lab/workspace.css`, `scripts/scene-lab.mjs` | Styles and local asset loading shared by the scene labs |
 | `scripts/embed.mjs` | Updates marked sections of the playable HTML |
 | `assets/` | Local font source |
@@ -217,14 +246,15 @@ node scripts/embed.mjs
 node scripts/embed-risa.mjs
 node scripts/embed-crusher.mjs
 node scripts/embed-picard.mjs
+node scripts/embed-ten-forward.mjs
 node --test tests/*.test.mjs
 ```
 
 For changes confined to `risa/lab.html` or `risa/lab.mjs`, run just `node scripts/embed-risa.mjs`. For shared Risa models, motion and camera changes, run `node scripts/embed.mjs` first so the Risa lab gets the updated playable game.
 
-For changes confined to `crusher/` or `picard/`, run the corresponding lab build script. Rebuild all three scene labs after editing the shared workspace styles or refreshing the embedded Three.js library or fonts.
+For changes confined to `crusher/`, `picard/` or `ten-forward/`, run the corresponding lab build script. Both the bridge and Ten-Forward use `picard/panorama.mjs`. Rebuild all four scene labs after editing the shared workspace styles or refreshing the embedded Three.js library or fonts.
 
-For edits to `scene-lab/studio.mjs`, rebuild both the quarters and ready room. Rebuild Risa and the ready room whenever the playable file changes. Both carry an offline copy of its board.
+For edits to `scene-lab/studio.mjs`, rebuild the quarters, ready room and Ten-Forward. Rebuild Risa, the ready room and Ten-Forward whenever the playable file changes. These labs carry an offline copy of its board.
 
 For optional browser checks, pass the directory containing a Playwright installation to [`scripts/check-game.mjs`](scripts/check-game.mjs). It opens a temporary copy offline in Chromium with its own storage. The checks cover saved settings and records, competing input, the lift shortcut and simultaneous misses. Add `--playthrough` to aim automatically through level 47 and verify the score and background after each level.
 
