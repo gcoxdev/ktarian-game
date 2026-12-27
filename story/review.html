@@ -1,0 +1,29 @@
+  <canvas id="storyEyes" width="1024" height="640" hidden aria-hidden="true"></canvas>
+  <aside id="review" hidden aria-label="Level walkthroughs">
+    <div class="review-head">
+      <nav id="reviewTabs" aria-label="Level ranges"></nav>
+      <a href="?" aria-label="Return to game" title="Return to game">×</a>
+    </div>
+    <div id="reviewLoading" role="status" hidden></div>
+    <button id="reviewHide" title="Toggle controls (H)">Hide controls</button>
+    <div class="review-dock">
+      <div class="review-transport">
+        <button id="reviewPrev" title="Previous scene (←)" aria-label="Previous scene">❮</button>
+        <button id="reviewPlay" aria-label="Play">▶</button>
+        <button id="reviewNext" title="Next scene (→)" aria-label="Next scene">❯</button>
+        <button id="reviewReset" title="Replay (R)" aria-label="Replay">↻</button>
+        <strong id="reviewName"></strong>
+        <input id="reviewSeek" type="range" aria-label="Scene time in seconds" min="0" step=".01" value="0">
+        <output id="reviewTime" for="reviewSeek"></output>
+        <select id="reviewSpeed" aria-label="Playback speed">
+          <option value=".25">¼×</option><option value=".5">½×</option><option value="1" selected>1×</option>
+          <option value="1.5">1.5×</option><option value="2">2×</option><option value="4">4×</option>
+        </select>
+      </div>
+      <div class="review-chapters">
+        <div id="reviewBeats" aria-label="Jump to shot"></div>
+        <label><input type="checkbox" id="reviewBoard" checked>Board</label>
+        <label><input type="checkbox" id="reviewCycle" checked>Auto-next</label>
+      </div>
+    </div>
+  </aside>

@@ -1,39 +1,33 @@
-# Proposed scene sequence
+# Level walkthroughs
 
-This is a proposal for the playable game. The [ready-room lab](../picard-lab.html) previews the level 32 handoff and connects to a [walkable bridge](../picard-lab.html#bridge) with level 48 practice. The shared door lets you check the layout independently of level progression. The playable file still has its original level schedule.
+Choose **View level walkthroughs** on the title screen or open [walkthroughs.html](../walkthroughs.html) next to [index.html](../index.html). Both work offline. The viewer uses the same room models and camera paths as play. It holds each playing view for five seconds before moving on. In the game, the player controls how long that view lasts by clearing levels or exiting.
 
-## Pacing
+## Reviewing the shots
 
-Keep Risa through 25 and the turbolift at 47. A level needs as many hits as its number. Splitting the intervening 21 levels into groups of six, six, five and four gives each visit roughly a quarter of the 756 required hits. Actual play time will depend on aim and mode.
+- Click a level range or press **1–6**. Use **← / →** for the previous or next scene. **Auto-next** continues from the bridge to Risa.
+- **Space** toggles playback. **R** replays the scene. Select **¼×** through **4×** to change speed. The slider pauses as you drag. **Shift + ← / →** moves by a tenth of a second.
+- Click a shot name to pause there. **Board** shows or hides a demonstration playfield during playable sections. Scrubbing moves the camera and effects. It does not rewind the independently moving cones and discs.
+- **H** toggles the controls. **×** returns to the title. The bridge preview ends with the bright optical exit effect when enabled in the game settings. Reduced motion starts the viewer paused and suppresses the burst.
 
-| Levels | Required hits | Location | Camera and play |
-| --- | ---: | --- | --- |
-| 1–25 | 325 | Risa | Keep the opening, west bed and existing headset sequence. After the last hit, let the room dissolve into stars. |
-| 26–31 | 171 | Crusher’s quarters, first visit | Match the stars through the living-room window. Pull back until the window frame and desk reveal the chair. Look right, visit Bedroom 2 and the bathroom, then retrace the route. Start 26 seated, facing the stars. Keep that view for play. |
-| 32–37 | 207 | Picard’s ready room | Pan across the office from the chair. Turn to the shelf and pick up the headset. Face the bridge door, put it on and start 32 after the red pulse. |
-| 38–42 | 200 | Ten Forward | Open already wearing the headset. Start 38 walking along a clear aisle with the board live. Ease down into a window seat over about six seconds, then lock the view. |
-| 43–46 | 178 | Crusher’s quarters, return | Enter through the living room and turn left. Play 43 in the living room, move into the sitting room for 44, then Bedroom 1 for 45–46. After the last hit, leave via the sitting-room door. |
-| 47 | 47 | Turbolift | Open in the corridor on deck 11. Keep the entry and ride, then step out on deck 36, turn and watch the doors close. |
-| 48 onward | Open | Main bridge | Blink as the doors meet. Open at a bridge station with the viewscreen ahead. Keep a steady forward view for unbounded play. |
+To open a particular shot directly, append the scene and elapsed seconds to the game URL, for example [the ready room pickup](../index.html?preview=scenes&scene=office&t=7.95). Omitting the time starts playback with that scene.
 
-The [episode dialogue](https://gahrae.github.io/star_trek_tng/transcripts/206.html) mentions level 47 and the device in the ready room. The remaining level boundaries and camera routes are design choices.
+## Route and timing
 
-## Changing wearers
+Times are relative to the beginning of each visit. A blink covers each change of wearer. The old room is released under the closed lids. The new view opens on the other side of the cut.
 
-Use a single soft blink to signal a change of person. Close over 160 ms with the upper lid doing most of the work, hold fully dark for 100 ms, then reopen over 280 ms. Swap the view and reset the horizon during the hold. Prepare the next scene in advance so the player never sees an empty frame. On the first change, close on Risa’s stars and open on matching stars before pulling back. The window reveal ties the two views together.
+| Levels | Visit | What to look for |
+| --- | --- | --- |
+| 1–12 | [Risa](../index.html?preview=scenes&scene=risa) | The veil opens and the original tour ends at the west bed. The headset comes on and the board appears at 37 s. |
+| 13–24 | [Crusher’s quarters](../index.html?preview=scenes&scene=quarters) | Enter the living room, glance at Bedroom 2 and look into the [open sonic shower](../index.html?preview=scenes&scene=quarters&t=13.35). Cross the sitting room to Bedroom 1, pan left to the [plant and grille](../index.html?preview=scenes&scene=quarters&t=29.2), then turn toward the bed and return to the desk. The [headset](../index.html?preview=scenes&scene=quarters&t=42.6) comes on at 41–45 s. The left window fills the view by 49 s. The windows and the playing background share the same stars. |
+| 25–36 | [Ready room](../index.html?preview=scenes&scene=office) | At 15% light, make one continuous left turn from the door, picking up the headset at the shelf and fitting it while facing right. The headset uses the same eye distance and lens as Risa. The beams fire [facing the door](../index.html?preview=scenes&scene=office&t=14.95). Play resumes at 16 s. |
+| 37–46 | [Ten Forward](../index.html?preview=scenes&scene=lounge) | At 15% light, the board is already active outside the right entrance as seen facing the bar. Walk in, look left toward the second table and right toward the third. Look across table three at the [far chair](../index.html?preview=scenes&scene=lounge&t=12) from 10.48 to 20.48 s. Follow the window aisle to the [two-seat chess table](../index.html?preview=scenes&scene=lounge&t=26.6), sit down and turn to frame the other door light on the upper third at 30 s. |
+| 47 | [Turbolift](../index.html?preview=scenes&scene=lift) | Walk in on deck 11. Play in the cabin. After the last hit, step onto deck 36, turn and watch the doors shut before blinking. |
+| 48+ | [Main bridge](../index.html?preview=scenes&scene=bridge) | Enter through the upper ramp lift, look right, turn left down the ramp and swing right into the captain’s chair. The eyes close at 16.55 s with brief [peeks](../index.html?preview=scenes&scene=bridge&t=19.1) at 19.1, 21.79 and 24.03 s. The eyes open from 25.31 to 25.48 s. The view tilts up for two seconds before [play starts](../index.html?preview=scenes&scene=bridge&t=27.48). The [upward view](../index.html?preview=scenes&scene=bridge&t=28) holds on the tapered grille above the viewer. Play continues indefinitely until exit or game over. Both trigger the optical burst when enabled. Only the walkthrough viewer schedules a demonstration of the exit at 33 s. |
 
-Use this at 25→26, 31→32, 37→38, 42→43, 46→47 and 47→48. On leaving the quarters, match the sitting-room doorway to the lift entrance across the blink. After 47, let the closing doors motivate the blink to the bridge. That preserves the [episode’s trip to deck 36](https://gahrae.github.io/star_trek_tng/transcripts/206.html) without requiring the exit corridor to connect directly to the bridge. Inside one visit, keep a continuous camera and a level horizon. Reserve the red pulse for putting on the device.
+## During play
 
-## Try the switch
+The playfield keeps its own camera, so aim, scale and angle stay fixed while the room moves. Scores and mode carry across rooms. The timer, shots and pending spawns pause while the board is unavailable and throughout the struggle, including the peeks. Aiming and scoring continue throughout the Ten Forward walk.
 
-Open [Picard’s ready room](../picard-lab.html) and choose **Play handoff**. The selected office view stands in for the previous wearer. Choose **Blink**, **Fade** or **Cut** to replay the switch. The timeline lets you inspect the [shelf](images/picard-shelf.png) at 9.7 seconds, the [pickup](images/picard-pickup.png) at 10.7, the beams at 17.9 and the [playing angle](images/picard-chair.png) at 18.8. Playing through the end launches level 32 in the lab. This practice round starts with a fresh score and three tries. Carrying progress between rooms is still part of the integration plan.
+Use **Skip intro** to finish a room tour or walk. During the Risa, quarters, ready room and bridge introductions, **Space** or **Enter** also skips and **Esc** returns to the title. During live play **Space** charges a disc. Reduced motion goes straight to the stationary views and uses the shorter lift transitions. The ready room lab shares the continuous pickup. The Ten Forward lab also has a shorter practice walk to the middle window.
 
-Open [Ten-Forward](../ten-forward-lab.html) and choose **Play level 38** to test the next wearer's view during the walk. The practice board is live from the port entrance. **Walk to seat** lets you review the same camera movement separately. The camera reaches the two steps at about 3.2 seconds and settles into the centre window bay at 6.4 seconds.
-
-## Integration order
-
-1. Review the room pan, pickup and playable view in the lab. Then test the starfield match and the two routes through the quarters. Target about 10–12 seconds for the first tour and 2–3 seconds for later switches without a tour or headset pickup.
-2. Give every location an entry, a playing pose or path, and an exit. Route the existing level-clear event through that sequence once. Finish scoring and clear old shots before moving. Keep one game session with the same mode, score, records and normal per-level rules. Freeze the timer, spawning, input and miss penalties while play is unavailable.
-3. Draw the playfield in its existing camera space, independent of the background camera. Keep its scale, angle and aim fixed during the Ten Forward walk. Preserve the level 47 shortcut and the existing lift travel.
-4. Review the Ten-Forward walk and bridge practice view, then package the approved scenes into the offline game. Retain only the current scene and the incoming scene during a handoff. Release unused resources and cancel pending callbacks on restart or exit.
-5. Verify both game modes at every boundary, including skip, pause, restart, held input, wide and narrow screens, and level 49. Skip should land exactly on the next playable pose. Reduced motion should go directly to the seated or stationary view with a brief fade. Never charge timed play for a tour.
+Edit [sequence.mjs](../story/sequence.mjs) for level boundaries, camera keys and timings. The shared [ready room turn](../picard/plan.mjs) links the pickup to the chair’s angle. [playback.mjs](../story/playback.mjs) handles the room cameras and overlays. After edits, follow the [offline build instructions](../README.md#project-files).

@@ -294,7 +294,7 @@ export function buildWashroom(s,walls,section) {
   cylinder(sconce,brass,0,-.012,.006,.012,.035,.016);
   s.glow(sconce,0,rise+.092,.012,1.03,.64,.61,0xffdd9c);
   s.batch(fixed);
-  return {reflect,slide(open){
+  return {reflect,dispose:()=>reflection.dispose(),slide(open){
     for(const {leaf,sign} of leaves)leaf.rotation.y=sign*gap*open;
   }};
 }

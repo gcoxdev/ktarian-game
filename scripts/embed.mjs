@@ -20,21 +20,47 @@ export function embedSources(html) {
   if (errors.length) throw new Error(errors.join('\n'));
   html = replaceSection(html, '<script id="cone-config" type="application/json">', '  </script>',
     JSON.stringify(config, null, 2).replaceAll('<', '\\u003c'));
+  html = replaceSection(html, '/* BEGIN walkthrough styles */','    /* END walkthrough styles */',read('story/review.css').trimEnd());
+  html = replaceSection(html, '<!-- BEGIN walkthrough controls -->','  <!-- END walkthrough controls -->',read('story/review.html').trimEnd());
 
   // Combine our small ES modules into the inline module. Local browser imports
   // would trigger CORS restrictions on file URLs. Keep their exports testable.
   const modules = ['game-support.mjs', 'cone-config.mjs', 'cone-motion.mjs', 'cone-morph.mjs', 'cone-surface.mjs', 'cone-lab.mjs', 'turbolift.mjs'];
   const code = inlineModules(modules) + '\n\n' +
-    inlineModules([...risaModules,'playback.mjs'], 'risa/');
+    inlineModules([...risaModules,'playback.mjs'], 'risa/')+'\n\n'+storySources();
   return replaceSection(html, '// BEGIN embedded modules (scripts/embed.mjs)',
     '    // END embedded modules', code.replace(/^(.+)$/gm, '    $1'));
 }
 
-export function inlineModules(modules, directory = '') {
+// Each lab has its own plan, palette and camera names. Keep those names
+// local when the three workspaces share a single renderer in the game.
+function storySources(){
+  const studio='../scene-lab/studio.mjs',headset='../risa/headset.mjs';
+  function scope(directory,files,names,shared=[]){
+    const body=inlineModules(files,directory+'/',shared).replace(/^export /gm,'');
+    const keys=names.split(',').map(name=>name.split(':')[0]).join(',');
+    return 'const {'+keys+'}=(()=>{\n'+body+'\nreturn {'+names+'};\n})();';
+  }
+  const plan=scope('crusher',['plan.mjs','studio.mjs','bathroom.mjs','interior.mjs','furnishings.mjs'],
+    'makeStudio,buildCabin,furnishCabin,deskChair',[studio]);
+  const ship=scope('picard',['plan.mjs','bridge-plan.mjs','displays.mjs','stations.mjs','vault.mjs','bridge.mjs','decor.mjs','shell.mjs','room.mjs'],
+    'makeReadyRoom,pickupPose,officeTime:duration,officeShots:chapters,bridgeFloor,toOffice,bridgeBearing,liftLobby,commandZ',[studio,headset]);
+  const lounge=scope('ten-forward',['plan.mjs','bar.mjs','seating.mjs','room.mjs'],
+    'makeLounge,loungeFloor:deck,doorLight,chessSeat,dining',[studio]);
+  const story=scope('story',['sequence.mjs','playback.mjs','review.mjs'],
+    'visits,visitForLevel,createVisitPlayback,entryBlink,exitBlink,struggle,paintEyes,createReview',
+    [headset,'../risa/settings.mjs','../risa/opening.mjs','../risa/views.mjs','../turbolift.mjs',
+      '../crusher/studio.mjs','../crusher/plan.mjs','../crusher/interior.mjs','../crusher/furnishings.mjs',
+      '../picard/plan.mjs','../picard/bridge-plan.mjs','../picard/room.mjs','../ten-forward/plan.mjs',
+      '../ten-forward/room.mjs','../game-support.mjs']);
+  return [inlineModules(['studio.mjs'],'scene-lab/'),plan,ship,lounge,story].join('\n\n');
+}
+
+export function inlineModules(modules, directory = '', shared = []) {
   return modules.map(file => {
     const source = read(directory + file).replace(/^import .* from '(\.\.?\/.*)';\n/gm, (line, path) => {
       const name = path.replace(/^\.\//, '');
-      if (!modules.includes(name)) throw new Error('Unknown module ' + name);
+      if (!modules.includes(name) && !shared.includes(name)) throw new Error('Unknown module ' + name);
       return '';
     });
     if (/<\/script/i.test(source)) throw new Error('Unsafe script end in ' + file);

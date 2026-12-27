@@ -1,3 +1,5 @@
+import { headsetView } from './headset.mjs';
+
 // The editor and the playable opening share both cameras.
 export function aimRisaCamera(camera, view, aspect) {
   const rad=Math.PI/180;
@@ -16,9 +18,10 @@ export function aimRisaCamera(camera, view, aspect) {
 export function fitHeadset(device, lens, pose) {
   // The eye points are separated by 63 mm. Place the single camera
   // behind them so both ends of the incoming rays remain visible.
-  lens.position.set(0,0,64);
+  const {distance,fov}=headsetView(lens.aspect);
+  lens.position.set(0,0,distance);
   lens.rotation.set(0,0,0);
-  lens.fov=Math.max(54,360*Math.atan(.78/lens.aspect)/Math.PI);
+  lens.fov=fov;
   device.mount.position.set(-62*pose.turn,pose.height,-pose.approach);
   device.mount.rotation.set(-.51*pose.turn,pose.turn,-.32*pose.turn);
 }

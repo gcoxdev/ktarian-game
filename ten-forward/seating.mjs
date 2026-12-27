@@ -1,4 +1,4 @@
-import { rise, bayWidth, windowSeat, sill, benchWall, wallAngle, wallLength } from './plan.mjs';
+import { rise, bayWidth, windowTable, dining, sill, benchWall, wallAngle, wallLength } from './plan.mjs';
 import { pour } from './bar.mjs';
 
 // Both end tables have stepped, pearl-coloured boards. One is set up
@@ -123,7 +123,7 @@ export function furnishLounge(s,{shell,furniture,mats}){
     for(let i=0;i<uv.count;i++)uv.setXY(i,.5+position.getX(i)/.936,.5+position.getY(i)/.936);
     for(let i=0;i<4;i++){
       const a=i*pi/2;
-      chair(g,.834*Math.sin(a),.834*Math.cos(a),a);
+      chair(g,dining.offset*Math.sin(a),dining.offset*Math.cos(a),a);
     }
     if(game){
       boardGame(s,g,game>0);
@@ -147,9 +147,8 @@ export function furnishLounge(s,{shell,furniture,mats}){
     }
   }
   // All four table groups share one centre line, pitch and heading.
-  const spacing=2.92;
   for(const side of [-1,1]){
-    for(const index of [0,1])table((index+.5)*side*spacing,-1.397,pi/4,index*side);
+    for(const index of [0,1])table((index+.5)*side*dining.spacing,dining.z,0,index*side);
     const low=group(furniture,side*3.23,0,.953,-side*.735);
     low.name='Quarter table';
     const quarter=new T.Shape();
@@ -175,7 +174,8 @@ export function furnishLounge(s,{shell,furniture,mats}){
   }
   // The three small window tables roll down to the floor in one piece.
   for(let bay=-1;bay<=1;bay++){
-    const g=group(upper,bay*bayWidth,0,-2.882+bay*bay*.053,-bay*.096);
+    const {x,z,yaw,offset}=windowTable(bay);
+    const g=group(upper,x,0,z,yaw);
     g.name='Window table';
     const shape=new T.Shape();
     shape.moveTo(-.349,0);shape.lineTo(-.349,.674);shape.lineTo(.023,.674);
@@ -197,24 +197,25 @@ export function furnishLounge(s,{shell,furniture,mats}){
     }
     shadow(g,0,.005,0,1.29,1.267,.72);
     for(const side of [-1,1]){
-      const offset=bay?.839:Math.abs(windowSeat[0]);
       chair(g,side*offset,.022,side*1.418,true);
       if(bay!==0)pour(s,g,side*.17,.698,-.145,0xf5c159,'slim');
     }
     if(bay===1){
       // Three-tier glass board with small moveable corner platforms.
+      const chess=group(g);
+      chess.name='Window chess';
       for(let j=0;j<3;j++){
         const y=.804+j*.119,z=.057-j*.107;
-        box(g,palette.glass,0,y,z,.219,.012,.216);
-        box(g,steel,0,y,z+.109,.221,.005,.004);
-        rod(g,steel,.005,[.091,.699,z],[.091,y,z]);
+        box(chess,palette.glass,0,y,z,.219,.012,.216);
+        box(chess,steel,0,y,z+.109,.221,.005,.004);
+        rod(chess,steel,.005,[.091,.699,z],[.091,y,z]);
         for(const sign of [-1,1]){
-          box(g,palette.glass,sign*.119,y+.055,z,.071,.009,.074);
-          rod(g,steel,.004,[sign*.094,y,z],[sign*.114,y+.055,z]);
+          box(chess,palette.glass,sign*.119,y+.055,z,.071,.009,.074);
+          rod(chess,steel,.004,[sign*.094,y,z],[sign*.114,y+.055,z]);
           for(let k=0;k<3;k++){
             const m=sign>0?bronze:palette.steel;
-            cylinder(g,m,(k-1)*.053,y+.025,z+.07*sign,.014,.039,.008);
-            ball(g,m,(k-1)*.053,y+.048,z+.07*sign,.011);
+            cylinder(chess,m,(k-1)*.053,y+.025,z+.07*sign,.014,.039,.008);
+            ball(chess,m,(k-1)*.053,y+.048,z+.07*sign,.011);
           }
         }
       }

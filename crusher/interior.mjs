@@ -2,7 +2,7 @@ import { deck, hullZ, hullYaw, coveProfile, frontZ, innerZ, inboardProfile, left
 import { buildWashroom } from './bathroom.mjs';
 
 // Local +Z is always the room-facing side of a wall.
-export function buildCabin(s) {
+export function buildCabin(s,windowSky=null) {
   const {T,pi,scene,palette:m,random,group,mesh,box,tube,rod,frameTrim,
     rounded,extrude,mat,basic,texture,grain,shadow,glow,batch}=s;
   const walls=group(scene),ceiling=group(scene);
@@ -109,7 +109,7 @@ export function buildCabin(s) {
 
   // Project the same distant sky along the view ray in every port. The
   // opaque back of each reveal also masks the neighbouring hull at grazing angles.
-  const skyMap=texture(4096,2048,(c,w,h)=>{
+  const skyMap=windowSky?.texture??texture(4096,2048,(c,w,h)=>{
     c.fillStyle='#03040c';c.fillRect(0,0,w,h);
     for(let j=0;j<48000;j++){
       const x=random()*w,y=h*Math.acos(2*random()-1)/pi;
@@ -120,7 +120,8 @@ export function buildCabin(s) {
     }
   });
   const stars=new T.ShaderMaterial({
-    uniforms:{skyMap:{value:skyMap},power:{value:1}},
+    defines:windowSky?{PLAYFIELD_SKY:1}:{},
+    uniforms:{skyMap:{value:skyMap},power:{value:1},skyProjection:{value:windowSky?.projection}},
     vertexShader:`
       varying vec3 world;
       void main(){
@@ -131,9 +132,17 @@ export function buildCabin(s) {
       varying vec3 world;
       uniform sampler2D skyMap;
       uniform float power;
+      #ifdef PLAYFIELD_SKY
+        uniform mat4 skyProjection;
+      #endif
       void main(){
         vec3 ray=normalize(world-cameraPosition);
-        vec2 uv=vec2(atan(ray.x,-ray.z)*.15915494,asin(ray.y)*.31830989)+.5;
+        #ifdef PLAYFIELD_SKY
+          vec4 projected=skyProjection*vec4(ray,0.);
+          vec2 uv=.5+.5*projected.xy/max(.2,projected.w);
+        #else
+          vec2 uv=vec2(atan(ray.x,-ray.z)*.15915494,asin(ray.y)*.31830989)+.5;
+        #endif
         gl_FragColor=vec4(texture2D(skyMap,uv).rgb*power,1.);
         #include <colorspace_fragment>
       }`
@@ -369,7 +378,10 @@ export function buildCabin(s) {
   batch(walls);batch(ceiling);batch(section);
   const sky=scene.background;
   return {
-    reflect:washroom.reflect,
+    reflect:washroom.reflect,dispose(){
+      washroom.dispose();
+      if(!windowSky)skyMap.dispose();
+    },
     illuminate({light,cove,stars:power}){
       const k=light/100;
       s.light.value=k;s.cove.value=cove/100;

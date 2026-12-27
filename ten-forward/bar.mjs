@@ -26,7 +26,7 @@ export function pour(s,g,x,y,z,color,kind='tall'){
   shadow(g,x,y+.0005,z,r*3.2,r*3.2,.34);
 }
 
-export function buildBar(s,{shell,roof,furniture,mats}){
+export function buildBar(s,{shell,roof,furniture,mats,leaves}){
   const {T,pi,tau,group,mat,basic,box,cylinder,lathe,ball,tube,rod,patch,glow,
     texture,grain,gradient,random,rounded,extrude,shadow,palette,textile}=s;
   const {wall,trim,edge,steel,cream,warm,light,emerald,well}=mats;
@@ -118,16 +118,36 @@ export function buildBar(s,{shell,roof,furniture,mats}){
     const plaster=surround(-span-offset,span-offset,3.052,.715,2.28);
     extrude(opening,wall,plaster,.275,-.267,.007);
     const door=group(opening,0,0,-.232);
-    box(door,edge,0,1.132,.027,1.443,2.305,.054);
+    const sliding=side<0&&leaves;
+    if(sliding){
+      box(door,wall,0,-.035,-.84,2.86,.06,2.14);
+      box(door,wall,0,2.34,-.88,2.86,.105,2.09);
+      box(door,warm,0,2.276,-.88,1.13,.023,1.5);
+      box(door,wall,0,1.14,-1.91,2.88,2.36,.132);
+      box(door,trim,0,2.29,-.055,2.82,.15,.072);
+      for(const j of [-1,1]){
+        box(door,wall,j*1.443,1.15,-.972,.118,2.34,2.1);
+        box(door,wall,j*1.053,1.11,-.049,.77,2.23,.08);
+        box(door,cream,j*.752,1.15,-.095,.034,2.13,.018);
+      }
+    }else box(door,edge,0,1.132,.027,1.443,2.305,.054);
     extrude(door,trim,surround(-.719,.719,2.288,.672,2.22,.126),.033,.063,.006);
     extrude(door,edge,surround(-.69,.69,2.24,.659,2.207,.115),.008,.08,.002);
     for(const sign of [-1,1]){
       const x=sign*.34;
-      box(door,ribbed,x,1.122,.062,.675,2.244,.032);
-      box(door,steel,sign*.01,1.105,.081,.012,2.21,.006);
-      lathe(door,wood,x,1.17,.075,[[.184,0],[.181,.013],[.172,.018],[.154,.018],[.15,.011]]).rotation.x=pi/2;
-      lathe(door,palette.gold,x,1.17,.086,[[.159,.007],[.154,.009],[.149,.003]]).rotation.x=pi/2;
-      s.mesh(door,new T.CircleGeometry(.152,80),badge,x,1.17,.089);
+      const leaf=group(door);
+      box(leaf,ribbed,x,1.122,.062,.675,2.244,.032);
+      box(leaf,steel,sign*.01,1.105,.081,.012,2.21,.006);
+      lathe(leaf,wood,x,1.17,.075,[[.184,0],[.181,.013],[.172,.018],[.154,.018],[.15,.011]]).rotation.x=pi/2;
+      lathe(leaf,palette.gold,x,1.17,.086,[[.159,.007],[.154,.009],[.149,.003]]).rotation.x=pi/2;
+      s.mesh(leaf,new T.CircleGeometry(.152,80),badge,x,1.17,.089);
+      if(sliding){
+        const back=group(leaf,x,1.17,.04,pi);
+        s.cylinder(back,palette.gold,0,0,0,.174,.023).rotation.x=pi/2;
+        s.mesh(back,new T.CircleGeometry(.152,80),badge,0,0,.014);
+        leaf.traverse(o=>o.userData.keep=true);
+        leaves.push({leaf,sign});
+      }
     }
     const lantern=group(entry,-side*1.034,1.418,.097);
     box(lantern,mat(0x333743),0,0,0,.414,2.201,.22,.052);

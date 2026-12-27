@@ -278,15 +278,42 @@ export function makeBridge(s,walnut){
     }
   }
 
-  function doorway(door,label){
+  const liftLeaves=[];
+  function doorway(door,label,lift){
     const {width,height:h}=readyDoor;
     const a=width/2;
     const shared=label==='READY ROOM';
+    if(lift){
+      door.name='Aft lift doorway';
+      // Finish the cabin side as well as the lobby side of the opening.
+      box(door,sill,0,-.028,-1,2.4,.052,1.91);
+      box(door,lining,0,2.29,-1,2.4,.11,1.96);
+      box(door,luminous,0,2.226,-.88,1.35,.024,1.32,.01);
+      box(door,lining,0,1.11,-1.89,2.42,2.3,.1);
+      // Join the cabin ceiling and jambs to the bridge surround, leaving
+      // a pocket just behind the trim for each moving panel.
+      box(door,lining,0,h+.076,-.195,2.41,.152,.3);
+      for(const sign of [-1,1]){
+        box(door,lining,sign*(a+.36),h/2,-.291,.724,h+.014,.104);
+        box(door,lining,sign*(a+.12),h/2,-.104,.234,h+.012,.094);
+        box(door,hull,sign*1.17,1.13,-1.08,.12,2.32,1.7);
+        box(door,luminous,sign*.58,1.12,-.35,.038,1.96,.018);
+      }
+    }
     for(const sign of [-1,1]){
       if(!shared){
-        box(door,doorSkin,sign*width/4,h/2,-leafInset-.034,width/2-.003,h,.058,.01);
-        box(door,groove,sign*.012,h/2,-leafInset-.004,.017,h,.004);
-        deckLabel(s,door,sign,label,0,1.608,-leafInset);
+        const leaf=lift?group(door):door;
+        box(leaf,doorSkin,sign*width/4,h/2,-leafInset-.034,width/2-.003,h,.058,.01);
+        // Recessed opaque edges bridge the bevels at the centre seam,
+        // sill and jambs. They slide away with their respective leaves.
+        box(leaf,groove,sign*(a/2+.008),h/2,-leafInset-.034,a+.024,h+.02,.032+sign*.002);
+        box(leaf,groove,sign*.012,h/2,-leafInset-.004,.017,h,.004);
+        deckLabel(s,leaf,sign,label,0,1.608,-leafInset);
+        if(lift){
+          deckLabel(s,leaf,-sign,'BRIDGE',0,1.608,-leafInset-.069,true);
+          leaf.traverse(o=>o.userData.keep=true);
+          liftLeaves.push({leaf,sign});
+        }
       }
     }
     if(!shared)box(door,sill,0,-.014,-.103,width,.028,.205);
@@ -389,7 +416,7 @@ export function makeBridge(s,walnut){
     for(const {label,index} of openings){
       padded(parent,outline.slice(start,index+1),top,false);
       const [door]=span(parent,outline[index],outline[index+1]);
-      doorway(door,label);
+      doorway(door,label,outline===liftLobby.outline);
       start=index+1;
     }
     padded(parent,outline.slice(start),top,false);
@@ -463,7 +490,9 @@ export function makeBridge(s,walnut){
   const brow=[...escapeBrow,...starboardWall,...conferenceBrow,...aftBrow,...liftBrow,...portWall,...readyBrow];
   const diffuser=bridgeVault(s,ceiling,{hull,casework,edge,umber,luminous,stars},brow);
   batch(shell);batch(ceiling);
-  return {root,ceiling,lighting:value=>{
+  return {root,ceiling,slideLift(open){
+    for(const {leaf,sign} of liftLeaves)leaf.position.x=sign*open*(readyDoor.width/2+.025);
+  },lighting:value=>{
     diffuser.color.setScalar(value);
     luminous.color.set(0xfff8df).multiplyScalar(value);
     wash.opacity=Math.min(1,value);

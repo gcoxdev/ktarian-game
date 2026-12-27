@@ -112,34 +112,35 @@ const {x:sx,z:sz,yaw:angle}=credenza;
 const u=-.257,v=-.018;
 export const headsetRest=[sx+u*Math.cos(angle)+v*Math.sin(angle),credenza.top,sz-u*Math.sin(angle)+v*Math.cos(angle)];
 const bearing=([x,,z])=>Math.atan2(x-seat[0],seat[2]-z)*180/Math.PI;
-const doorYaw=bearing([bridgeX,0,wallByName.bridge.z]),shelfYaw=360+bearing(headsetRest);
-
-export const duration=18.8;
-export const chapters=[['Blink',0],['Lounge',2.6],['Entrance',3.9],['Window',7.2],['Shelf',9.7],
-  ['Lift',10.6],['Return',13.6],['Fit',16.8],['Beams',17.9],['Play view',duration]];
+const doorYaw=bearing([bridgeX,0,wallByName.bridge.z]);
+export const duration=16;
+export const chapters=[['Door',0],['Left turn',3],['Shelf',6.7],['Pickup',7.45],
+  ['Fit',10.65],['Beams',14.87],['Play',duration]];
 const smooth=(t,a,b)=>{
   const f=Math.min(1,Math.max(0,(t-a)/(b-a)));
   return f*f*(3-2*f);
 };
-// Accelerate and brake over the outer fifths of a long seated pan.
-// A steady middle keeps both the lounge and the aquarium readable.
-function sweep(t,start,end){
-  const f=Math.min(1,Math.max(0,(t-start)/(end-start)));
-  return f<.2?f*f/.32:f>.8?1-(1-f)**2/.32:(f-.1)/.8;
+// One turn with short acceleration and braking ramps. Time the reach
+// to the chair passing the shelf, keeping its angular speed unchanged.
+const startTurn=.55,endTurn=14.28,rampTime=1.15;
+const speed=360/(endTurn-startTurn-rampTime);
+const shelfTime=startTurn+rampTime/2+(doorYaw-bearing(headsetRest))/speed;
+function heading(t){
+  const u=Math.max(0,t-startTurn),v=Math.max(0,endTurn-t);
+  if(u<rampTime)return doorYaw-speed*u*u/(2*rampTime);
+  if(v<rampTime)return doorYaw-360+speed*v*v/(2*rampTime);
+  return doorYaw-speed*(u-rampTime/2);
 }
 export function pickupPose(t){
-  const look=time=>-89+204*sweep(time,.65,7.65)+(shelfYaw-115)*smooth(time,7.65,9.75)
-    +(doorYaw-shelfYaw)*sweep(time,11.55,16.05);
-  const yaw=look(t),chairYaw=look(t-.22),a=yaw*Math.PI/180;
-  const reach=smooth(t,9.12,10.19)*(1-smooth(t,10.26,11.43));
-  const shelf=smooth(t,7.68,9.94)*(1-smooth(t,10.45,12.23));
-  const lift=smooth(t,10.12,11.34),fit=smooth(t,16.31,17.63);
+  const yaw=heading(t),a=yaw*Math.PI/180,reach=t-shelfTime;
+  const lean=smooth(reach,-1.25,.12)*(1-smooth(reach,.5,1.7));
+  const shelf=smooth(reach,-2.48,-.1)*(1-smooth(reach,.65,2.6));
   return {
-    eye:[seat[0]+.107*reach*Math.sin(a),seat[1]-.046*reach,seat[2]-.107*reach*Math.cos(a)],
-    yaw,chairYaw,pitch:-12+8*smooth(t,.76,2.92)+4*smooth(t,4.2,7.2)-22*shelf-4*smooth(t,10.45,13.1),
-    fov:68-12*shelf-3*smooth(t,11.4,13.1),
-    lift,fit,opacity:1-smooth(t,17.88,18.35),light:smooth(t,10.18,10.86),
-    ray:smooth(t,17.64,17.85),flash:smooth(t,17.76,17.9)*(1-smooth(t,17.97,18.48)),
+    eye:[seat[0]+.107*lean*Math.sin(a),seat[1]-.046*lean,seat[2]-.107*lean*Math.cos(a)],
+    yaw,chairYaw:heading(t-.19),pitch:-4-20*shelf,fov:68-12*shelf,
+    lift:smooth(reach,-.07,1.18),fit:smooth(t,9.92,11.45),light:smooth(reach,.15,1.12),
+    ray:smooth(t,14.52,14.89),opacity:1-smooth(t,14.98,15.66),
+    flash:smooth(t,14.69,14.94)*(1-smooth(t,15.12,15.72)),
     blink:smooth(t,0,.16)*(1-smooth(t,.26,.54))
   };
 }

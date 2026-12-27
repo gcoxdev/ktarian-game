@@ -118,7 +118,17 @@ shots.push(['Bar', [0,1.46,.12],180,-4,66],
 
 export const walkDuration=6.4;
 export const beats=[['Entrance',0],['Aisle',1.7],['Steps',3.2],['Windows',4.6],['Turn',5.4],['Seated',walkDuration]];
-export const windowSeat=[-.96,rise+1.155,-2.86];
+// Keep the seated cameras on the cushions when the window bays move.
+export const dining={spacing:2.92,z:-1.38,offset:.824};
+export function windowTable(bay){
+  return {x:bay*bayWidth,z:bay ? -2.94 : -3.15,yaw:-bay*.096,offset:bay?.839:.728};
+}
+function windowChair(bay){
+  const {x,z,yaw,offset}=windowTable(bay);
+  return [x-offset*Math.cos(yaw)+.022*Math.sin(yaw),rise+1.155,
+    z+offset*Math.sin(yaw)+.022*Math.cos(yaw)];
+}
+export const windowSeat=windowChair(0),chessSeat=windowChair(1);
 shots.push(['Window seat',windowSeat,44,-3,68]);
 export function walkPose(time){
   const t=Math.max(0,Math.min(walkDuration,time));
@@ -127,12 +137,12 @@ export function walkPose(time){
     return f*f*(3-2*f);
   };
   // Cross the lower floor in front of the bar, pass between the two
-  // diagonal tables, then turn in toward the centre window table.
+  // square tables, then turn in toward the centre window table.
   const distance=t<.65?t*t/1.3:t<4.35?t-.325:4.6-Math.max(0,5.5-t)**2/2.3;
   const u=distance/4.6;
   // Clear the back corner of the inner dining chair before turning left.
-  const x=-3.67*(1-u)**1.86+windowSeat[0]*ease(4.53,5.88);
-  const z=2.58-4.17*u-1.27*ease(3.93,5.98);
+  const x=-3.67*(1-u)**1.86+windowSeat[0]*ease(4.51,5.41);
+  const z=t>=5.98?windowSeat[2]:2.58-4.17*u+(windowSeat[2]+1.59)*ease(3.93,5.98);
   const y=1.54+deck(x,z)+(windowSeat[1]-rise-1.54)*ease(5.22,6.4);
   return {eye:[x,y,z],yaw:54-54*ease(.3,3.9)+44*ease(4.24,6.31),pitch:-5-4*ease(1.4,3)+6*ease(3.15,6.4),fov:68};
 }

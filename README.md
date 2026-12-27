@@ -1,16 +1,16 @@
 # Ktarian Game
 
-A browser game inspired by the Ktarian game in *Star Trek: The Next Generation*. Guide red discs into shifting violet cones above a floating playfield, starting on Risa and continuing among the stars and aboard a turbolift.
+A browser game inspired by the Ktarian game in *Star Trek: The Next Generation*. Guide red discs into shifting violet cones above a floating playfield, from the west bed on Risa to the captain’s chair on the bridge.
 
 ![Level-three gameplay with three violet cones and red discs above the playfield](docs/images/gameplay.png)
 
 ## Run locally
 
-Double-click [`index.html`](index.html) in a browser with WebGL enabled. You can copy that file by itself. All three settings, the headset, ten cone profiles, game code, Three.js, fonts and icons are embedded. Play works offline without a server, build step or package installation.
+Double-click [`index.html`](index.html) in a browser with WebGL enabled. You can copy that file by itself. All six locations, the headset, ten cone profiles, game code, Three.js, fonts and icons are embedded. Play works offline without a server, build step or package installation.
 
 ## How to play
 
-1. Choose **Play game** for the Risa opening. Watch the headset come on or jump to the west bed with **Skip intro**, **Space** or **Enter**. **Esc** during the opening returns to the title. **Timed mode**, restarts, **Play again** and reduced-motion play go straight to the west bed.
+1. Choose **Play game** or **Timed mode** for the Risa opening. Watch the headset come on or jump to the west bed with **Skip intro**, **Space** or **Enter**. **Esc** during the opening returns to the title. Restarts, **Play again** and reduced-motion play go straight to the west bed.
 2. Hold the left mouse button or touch the field to build focus. Move the pointer to aim; the reticle travels outward and back as focus cycles.
 3. Release when the reticle reaches a cone. A pale green reticle indicates a shot that will connect; amber indicates a cone already receiving another disc.
 
@@ -23,7 +23,22 @@ You can also hold **Space** to charge while aiming with the pointer, then releas
 
 Each level requires as many successful shots as its level number, with up to three cones and discs active at once. Hits award points, and clearing a level adds a bonus.
 
-Levels 1–25 take place over the [west bed on Risa](docs/images/risa-level-one.png). Clearing level 25 starts a [1.8-second fade to the starfield](docs/images/risa-starfield.png) while the board stays in place. Reduced motion shortens the fade to 0.3 seconds. Level 47 takes place inside the turbolift. Level 48 returns to the stars.
+## Level walkthroughs
+
+![Walkthrough viewer paused at the Ten Forward chess table with the playfield hidden](docs/images/level-walkthroughs.jpg)
+
+Choose **View level walkthroughs** on the title screen, open [walkthroughs.html](walkthroughs.html) beside the game, or use `index.html?preview=scenes`. The viewer cycles through all six visits without affecting your records. Pick a level range or press **1–6** to jump to a visit. Use **Space** to pause, **← / →** to change visits, **Shift + ← / →** to step 0.1 seconds, **R** to replay and **H** to hide the controls. Use the named shots, slider and speed menu to inspect a movement. Turn off **Board** for an unobstructed view, or **Auto-next** to stop after the current scene.
+
+| Levels | Location | Playing view |
+| --- | --- | --- |
+| 1–12 | Risa | [West bed](docs/images/risa-level-one.png) after the opening |
+| 13–24 | Crusher’s quarters | Starfield through the living room window after touring both wings |
+| 25–36 | Ready room | Seated facing the bridge door after a full left turn |
+| 37–46 | Ten Forward | Play during the walk, then face the far entrance from the chess table |
+| 47 | Turbolift | Inside the cabin between the two walks |
+| 48+ | Main bridge | Walk to the chair. The view tilts toward the ceiling for two seconds after the eyes reopen, then play begins |
+
+A blink separates wearers. **Skip intro** goes to the final playing view. Timed mode pauses during the tours before play, the lift walks and the bridge entrance, including the two seconds after the eyes reopen. See the [shot timings and controls](docs/scene-plan.md) for the routes and direct preview links.
 
 The controls at the edge of the screen open settings, toggle sound, restart, or exit. Settings include board angle, zoom, and the optical exit effect. Settings and confirmation dialogs pause gameplay. Records for each mode are saved locally in the browser.
 
@@ -105,7 +120,7 @@ The shower and toilet are interpretations. A [crew quarters shot from “In Theo
 
 ## Picard’s ready room
 
-Open [`picard-lab.html`](picard-lab.html) offline and choose **Play handoff**. Look around the room from the desk chair, swivel to the [mineral shelf](docs/images/picard-shelf.png) and [pick up the headset](docs/images/picard-pickup.png). Once the chair faces the [bridge door](docs/images/picard-chair.png), the headset comes up and the beams fire. The 18.8-second sequence leads into a playable [level 32 practice round](docs/images/picard-game.png). Practice scores stay off the leaderboard. The main game still follows its original schedule. The [scene plan](docs/scene-plan.md) covers the proposed level boundaries.
+Open [`picard-lab.html`](picard-lab.html) offline and choose **Play handoff**. Look around the room from the desk chair, swivel to the [mineral shelf](docs/images/picard-shelf.png) and [pick up the headset](docs/images/picard-pickup.png). The chair turns continuously to the left through pickup and fitting. The beams fire when the [bridge door](docs/images/picard-chair.png) comes back into view. The 16-second sequence leads into a playable [level 32 practice round](docs/images/picard-game.png). Practice scores stay off the leaderboard. The [game walkthrough](docs/scene-plan.md) uses the same turn starting at level 25.
 
 ![The rebuilt ready room from the bridge entrance](docs/images/picard-office.png)
 
@@ -159,7 +174,7 @@ The fourteen numbered bridge buttons render [panoramas of the model](docs/images
 
 ## Ten-Forward
 
-Open [Ten-Forward](ten-forward-lab.html) directly in a browser. The lounge, lights, starfield and practice game work offline. This lab previews the proposed level 38 scene separately from the main game's level progression.
+Open [Ten-Forward](ten-forward-lab.html) directly in a browser. The lounge, lights, starfield and practice game work offline. This lab retains the short level 38 practice walk. The main game starts the longer walk at level 37.
 
 ![Looking across the illuminated steps from the port entrance](docs/images/ten-forward-entry.png)
 
@@ -198,6 +213,9 @@ The door signs and route follow [the episode's deck 11 and 36 shots](https://www
 | File | Purpose |
 | --- | --- |
 | `index.html` | Standalone game, scene, cone geometry, shared animation and lab interface |
+| `walkthroughs.html`, `story/review.*` | Offline viewer shortcut, playback controls and timeline |
+| `story/sequence.mjs` | Level ranges, camera paths, shot timing and blinks |
+| `story/playback.mjs` | Room rendering, headset and eye effects |
 | `cone-lab.html` | Shortcut to the lab inside the game |
 | `cone-lab.mjs` | Repeatable preview sequence, timeline, camera and file controls |
 | `cone-motion.mjs` | Moving centerline, bend and disc entry curves |
@@ -254,13 +272,9 @@ node scripts/embed-ten-forward.mjs
 node --test tests/*.test.mjs
 ```
 
-For changes confined to `risa/lab.html` or `risa/lab.mjs`, run just `node scripts/embed-risa.mjs`. For shared Risa models, motion and camera changes, run `node scripts/embed.mjs` first so the Risa lab gets the updated playable game.
+For a change limited to a lab’s own interface, run its lab build script. For changes to the game, shared models or walkthroughs, run the complete sequence above. Risa, the ready room and Ten Forward embed their own copy of the playable board. The quarters lab shares the studio, models and bundled assets.
 
-For changes confined to `crusher/`, `picard/` or `ten-forward/`, run the corresponding lab build script. Both the bridge and Ten-Forward use `picard/panorama.mjs`. Rebuild all four scene labs after editing the shared workspace styles or refreshing the embedded Three.js library or fonts.
-
-For edits to `scene-lab/studio.mjs`, rebuild the quarters, ready room and Ten-Forward. Rebuild Risa, the ready room and Ten-Forward whenever the playable file changes. These labs carry an offline copy of its board.
-
-For optional browser checks, pass the directory containing a Playwright installation to [`scripts/check-game.mjs`](scripts/check-game.mjs). It opens a temporary copy offline in Chromium with its own storage. The checks cover saved settings and records, competing input, the lift shortcut and simultaneous misses. Add `--playthrough` to aim automatically through level 47 and verify the score and background after each level.
+For optional browser checks, pass the directory containing a Playwright installation to [`scripts/check-game.mjs`](scripts/check-game.mjs). It opens a temporary copy offline in Chromium with its own storage. The checks cover saved settings and records, competing input, the lift shortcut, simultaneous misses, timed visits, skips and the bridge struggle. Add `--playthrough` to aim automatically through level 48 and verify the score and location after each level.
 
 ```sh
 checks_dir=$(mktemp -d)

@@ -1,5 +1,10 @@
 // Independent asset. Millimetres, local origin midway between the eyes,
 // front is -Z. Both the turntable and the first-person take use this rig.
+// All first-person views use the same eye relief and framing, even
+// when the room camera uses metres and the rig uses millimetres.
+export function headsetView(aspect){
+  return {distance:64,fov:Math.max(54,360*Math.atan(.78/aspect)/Math.PI)};
+}
 export function makeRisaHeadset(T) {
   const scene=new T.Scene(), mount=new T.Group(), device=new T.Group();
   scene.add(mount);

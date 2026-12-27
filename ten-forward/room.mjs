@@ -61,7 +61,7 @@ export function loungeLights(T,scene){
   };
 }
 
-export function makeLounge(T){
+export function makeLounge(T,walkthrough=false){
   const glowLevel={value:1};
   // Broad luminous ceiling, reflected strips on polished objects, local
   // falloff at the plinths and a cool pool of light by the windows.
@@ -351,14 +351,17 @@ export function makeLounge(T){
       box(span,wall,0,-.079,0,length,.02,.137,.009);
     }
   }
-  buildBar(s,{shell,roof,furniture,mats});
+  const leaves=walkthrough?[]:null;
+  buildBar(s,{shell,roof,furniture,mats,leaves});
   furnishLounge(s,{shell,furniture,mats});
   for(const g of [roof,shell,furniture])batch(g);
   // Only the furnishings interrupt the broad overhead light. Including
   // the luminous ceiling or the sky here would shade the entire lounge.
   furniture.traverse(o=>{if(o.isMesh&&!o.material.transparent)o.castShadow=true});
   const lighting=loungeLights(T,scene);
-  return {scene,prepare(plan,level,strips){
+  return {scene,slideDoor(open){
+    for(const {leaf,sign} of leaves??[])leaf.position.x=sign*.69*open;
+  },prepare(plan,level,strips){
     roof.visible=sky.visible=!plan;
     lighting(level,strips);
     glowLevel.value=strips;

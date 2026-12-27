@@ -1,12 +1,12 @@
 import { makeBridge } from './bridge.mjs';
 import { onBridge, toOffice, bridgeOrigin, bridgeYaw, aftRise, threshold } from './bridge-plan.mjs';
 import { makeSceneStudio } from '../scene-lab/studio.mjs';
-import { makeRisaHeadset } from '../risa/headset.mjs';
+import { makeRisaHeadset,headsetView } from '../risa/headset.mjs';
 import { bridgeX,wallByName,seat,headsetRest,credenza,privacyOpening } from './plan.mjs';
 import { buildOfficeShell } from './shell.mjs';
 import { makeDecor } from './decor.mjs';
 
-export function makeReadyRoom(T){
+export function makeReadyRoom(T,officeOnly=false){
   // Soft falloff near the floor and ceiling. Add a grazing reflection of
   // the overhead ribbon to metals and a slight nap to the upholstery.
   const stripLevel={value:1};
@@ -213,7 +213,13 @@ export function makeReadyRoom(T){
     point.set(.062,-.168,-.351).applyQuaternion(carry).add(camera.position);
     headset.position.copy(start).lerp(point,lift);
     headset.position.y+=.084*Math.sin(lift*pi);
-    headset.position.lerp(camera.position,fit);
+    if(fit){
+      const {distance,fov}=headsetView(camera.aspect);
+      point.set(0,0,-distance*.001).applyQuaternion(camera.quaternion).add(camera.position);
+      headset.position.lerp(point,fit);
+      camera.fov+=(fov-camera.fov)*fit*opacity;
+      camera.updateProjectionMatrix();
+    }
     carry.setFromEuler(rotation.set(-.194,rotation.y-.094,-.063+.22*lag,'YXZ'));
     headset.quaternion.copy(initial).slerp(carry,lift).slerp(camera.quaternion,fit);
     shade.opacity=.42*Math.max(0,1-lift*5);
@@ -232,7 +238,7 @@ export function makeReadyRoom(T){
   for(const child of [...scene.children]){
     if(child!==office&&child!==connector&&!child.isLight)office.add(child);
   }
-  const bridge=makeBridge(s,walnut.clone());
+  const bridge=officeOnly?null:makeBridge(s,walnut.clone());
   const fill=lamps.length;
   lamp(...toOffice(0,3.52,2.32),0xfff6e2,8.1);
   lamp(...toOffice(0,3.2,6.85),0xfff6e8,8.8);
@@ -243,18 +249,21 @@ export function makeReadyRoom(T){
     const showOffice=plan||!aboard||opening>0;
     const updateShadows=showOffice&&!office.visible;
     office.visible=showOffice;
-    bridge.root.visible=plan||aboard||opening>0;
-    ceiling.visible=bridge.ceiling.visible=!plan;
-    lamps.forEach(({bulb},i)=>bulb.visible=i<fill?office.visible:bridge.root.visible);
+    if(bridge){
+      bridge.root.visible=plan||aboard||opening>0;
+      bridge.ceiling.visible=!plan;
+    }
+    ceiling.visible=!plan;
+    lamps.forEach(({bulb},i)=>bulb.visible=i<fill?office.visible:!!bridge?.root.visible);
     doors(opening,plan?1:privacyOpening(x,z));
     return updateShadows;
   }
   function lighting(intensity,accent){
     stripLevel.value=accent;
-    bridge.lighting(accent);
+    bridge?.lighting(accent);
     ambient.intensity=1.22*intensity;key.intensity=1.16*intensity;
     for(const {bulb,strength} of lamps)bulb.intensity=strength*intensity;
     strip.color.set(0xe3f6ff).multiplyScalar(accent);
   }
-  return {scene,prepare,reflect,lighting,pickup,lensPosition};
+  return {scene,prepare,reflect,lighting,pickup,lensPosition,slideLift:bridge?.slideLift,dispose:()=>gloss.dispose()};
 }

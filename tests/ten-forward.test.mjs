@@ -7,6 +7,7 @@ import { panoramaRay } from '../picard/panorama.mjs';
 import { geometryStudio } from './scene-studio.mjs';
 import { loungeLights } from '../ten-forward/room.mjs';
 import { furnishLounge } from '../ten-forward/seating.mjs';
+import { visitPose } from '../story/sequence.mjs';
 import { buildBar } from '../ten-forward/bar.mjs';
 import { cameras, shots, beats, walkPose, windowSeat, walkDuration, deck, rise, confine,
   sill, stepEdge, benchWall, wallLength, bayWidth, outerBeamX, doorCanopy,
@@ -204,7 +205,7 @@ test('each playing piece sits on a separate raised square of the tabletop games'
   }
 });
 
-test('the diagonal tables are evenly spaced and the seats clear their tabletops',async()=>{
+test('the four square tables line up with the aisle and the seats clear their tabletops',async()=>{
   const {s,parts}=await studio();
   const {T,scene}=s;
   furnishLounge(s,parts);
@@ -213,9 +214,11 @@ test('the diagonal tables are evenly spaced and the seats clear their tabletops'
   scene.traverse(node=>{if(node.name==='Square table')tables.push(node)});
   tables.sort((a,b)=>a.position.x-b.position.x);
   assert.equal(tables.length,4);
+  assert.equal(scene.getObjectByName('Window chess').parent.name,'Window table');
+  assert.ok(tables[3].getObjectByName('Stepped board'));
   const pitch=tables[1].position.x-tables[0].position.x;
   for(const [i,table] of tables.entries()){
-    assert.equal(table.rotation.y,Math.PI/4);
+    assert.equal(table.rotation.y,0);
     assert.equal(table.position.z,tables[0].position.z);
     assert.ok(Math.abs(table.position.x-(i-1.5)*pitch)<1e-6);
   }
@@ -223,6 +226,7 @@ test('the diagonal tables are evenly spaced and the seats clear their tabletops'
   // quarter-circle top would include the empty corners beside the seats.
   let count=0;
   const posts=[];
+  const aisle=Array.from({length:142},(_,i)=>visitPose('lounge',21+i/34).eye);
   scene.traverse(chair=>{
     if(chair.name==='Post table'){
       const side=Math.sign(chair.position.x);
@@ -235,6 +239,14 @@ test('the diagonal tables are evenly spaced and the seats clear their tabletops'
     const axis=new T.Vector3(0,0,1).transformDirection(chair.matrixWorld);
     const gap=span(chair,axis).min-span(chair.parent,axis).max;
     assert.ok(Number.isFinite(gap)&&gap>.025,chair.parent.name+' clearance '+gap);
+    // Check the window-side route up to the approach to the chess seat.
+    const armchair=chair.name==='Window armchair';
+    const point=new T.Vector3();
+    for(const eye of aisle){
+      const {x,z}=chair.worldToLocal(point.fromArray(eye));
+      const clearance=Math.hypot(Math.max(0,Math.abs(x)-(armchair?.258:.227)),Math.max(0,Math.abs(z)-.35));
+      assert.ok(clearance>.14,chair.parent.name+' aisle clearance '+clearance);
+    }
     // The walk must pass the chair back before veering toward the window.
     if(chair.parent.name==='Square table'){
       const local=new T.Vector3();

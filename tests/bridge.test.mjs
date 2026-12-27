@@ -300,11 +300,49 @@ let model;
 async function bridgeModel(){
   if(model)return model;
   const s=await geometryStudio(),{T}=s;
-  const {root,ceiling}=makeBridge({...s,batch:()=>{},texture:()=>new T.Texture()},s.palette.trim);
-  root.updateMatrixWorld(true);
-  model={root,ceiling,T};
+  model={...makeBridge({...s,batch:()=>{},texture:()=>new T.Texture()},s.palette.trim),T};
+  model.root.updateMatrixWorld(true);
   return model;
 }
+
+test('only the aft lift opens for the bridge arrival',async()=>{
+  const {root,slideLift}=await bridgeModel();
+  const positions=new Map();
+  root.traverse(o=>positions.set(o,o.position.x));
+  slideLift(1);
+  const moved=[...positions].filter(([o,x])=>o.position.x!==x);
+  slideLift(0);
+  assert.equal(moved.length,2);
+  for(const [leaf,x] of moved){
+    assert.ok(leaf.position.x===x);
+    assert.ok(leaf.userData.keep);
+    assert.ok(leaf.parent.position.z>8);
+  }
+});
+
+test('the lift shuts out light from both sides and opens across the full passage',async()=>{
+  const {root,T,slideLift}=await bridgeModel();
+  const door=root.getObjectByName('Aft lift doorway');
+  const a=readyDoor.width/2,h=readyDoor.height;
+  function blocked(x,y,side){
+    const origin=door.localToWorld(new T.Vector3(x,y,side>0?.32:-.66));
+    const dir=new T.Vector3(0,0,-side).transformDirection(door.matrixWorld);
+    return new T.Raycaster(origin,dir,0,1).intersectObject(door,true).length>0;
+  }
+  for(const side of [-1,1]){
+    for(const x of [-a+.001,-.1,-.001,0,.001,.1,a-.001]){
+      for(const y of [.001,1.55,h-.001])assert.ok(blocked(x,y,side),'light leak at '+[x,y,side]);
+    }
+  }
+  try{
+    slideLift(1);
+    root.updateMatrixWorld(true);
+    for(const x of [-a+.02,0,a-.02])assert.ok(!blocked(x,1.55,1));
+  }finally{
+    slideLift(0);
+    root.updateMatrixWorld(true);
+  }
+});
 
 test('the desks and hoods span the aft recess and both end displays are tall',async()=>{
   const {root,T}=await bridgeModel();

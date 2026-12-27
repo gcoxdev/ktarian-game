@@ -189,6 +189,8 @@ export function buildOfficeShell(s,decor,materials,ceiling,connector){
       const widthLeaf=width/2,leaf=group(hall,sign*width/4,0,-depth/2);
       leaves.push({leaf,width,sign});
       box(leaf,mat(0x978771,.53,panelMap),0,h/2,0,widthLeaf-.005,h,.068,.011);
+      // Seal both faces of the bridge connection behind the rounded skins.
+      box(leaf,trim,0,h/2,0,widthLeaf+.008,h+.02,.038+sign*.002);
       box(leaf,trim,-sign*(widthLeaf/2-.011),h/2,.034,.014,h,.007);
       box(leaf,trim,-sign*(widthLeaf/2-.01),h/2,-.034,.017,h,.005);
       deckLabel(s,leaf,-sign,'READY ROOM',-sign*width/4,1.608,-.038,true);
@@ -255,7 +257,7 @@ export function buildOfficeShell(s,decor,materials,ceiling,connector){
   });
   batch(shell);
   return (value,open)=>{
-    for(const {leaf,width,sign} of leaves)leaf.position.x=sign*width*(.25+value*.5);
+    for(const {leaf,width,sign} of leaves)leaf.position.x=sign*(width*.25+value*(width*.5+.006));
     for(const panel of privacy){
       panel.leaf.position.z=panel.track*Math.min(1,open*8);
       panel.leaf.position.x=panel.closed+(panel.open-panel.closed)*Math.max(0,(open*8-1)/7);

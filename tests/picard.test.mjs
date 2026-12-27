@@ -70,32 +70,32 @@ test('the seated view sweeps the office under the new wearer before reaching the
   assert.equal(pickupPose(0).blink,0);
   for(const time of [.16,.21,.26])assert.equal(pickupPose(time).blink,1);
   assert.equal(pickupPose(.54).blink,0);
-  assert.ok(pickupPose(.54).yaw<-75);
-  assert.ok(pickupPose(7.5).yaw>110);
-  assert.equal(pickupPose(10).lift,0);
+  assert.ok(Math.abs(pickupPose(.54).yaw)<10);
+  assert.ok(pickupPose(7.5).yaw<-170);
+  assert.equal(pickupPose(6.8).lift,0);
   const [x,y,z]=headsetRest;
   assert.equal(y,credenza.top);
   assert.ok(z>seat[2]&&y<seat[1]);
   const localX=(x-credenza.x)*Math.cos(credenza.yaw)-(z-credenza.z)*Math.sin(credenza.yaw);
   assert.ok(localX>-.32&&localX<-.2,'clear of the green and pale specimens');
-  const reach=pickupPose(10.1);
-  assert.equal(reach.yaw,reach.chairYaw);
+  const reach=pickupPose(7.06);
+  assert.ok(reach.yaw<reach.chairYaw);
   assert.ok(reach.eye[2]>seat[2]&&reach.eye[1]<seat[1]);
-  assert.ok(Math.abs(reach.eye[0]+Math.tan(reach.yaw*Math.PI/180)*(reach.eye[2]-z)-x)<1e-6);
+  assert.ok(Math.abs(reach.eye[0]+Math.tan(reach.yaw*Math.PI/180)*(reach.eye[2]-z)-x)<.015);
 });
 
-test('lift, carry, return to the bridge door, fit and fire happen in that order',()=>{
-  const take=pickupPose(10.7);
+test('the headset fits during the turn and fires when the door faces the wearer',()=>{
+  const take=pickupPose(7.7);
   assert.ok(take.lift>0&&take.lift<1);
   const end=pickupPose(duration);
-  for(const t of [11.4,13.6,15.9]){
+  for(const t of [8.4,9,9.8]){
     const carry=pickupPose(t);
     assert.equal(carry.lift,1);
     assert.equal(carry.fit+carry.ray+carry.flash,0);
     assert.ok(carry.yaw>end.yaw);
   }
-  assert.ok(pickupPose(16.8).fit>0&&pickupPose(16.8).fit<1);
-  const beam=pickupPose(17.9);
+  assert.ok(pickupPose(10.65).fit>0&&pickupPose(10.65).fit<1);
+  const beam=pickupPose(14.95);
   assert.equal(beam.fit,1);assert.equal(beam.ray,1);assert.equal(beam.flash,1);
   assert.equal(end.opacity+end.blink+end.flash,0);
   assert.deepEqual(end.eye,seat);
@@ -112,8 +112,8 @@ test('scrubbing the pickup in either direction preserves continuous poses and ph
     assert.deepEqual(p,pickupPose(i/60));
     for(const value of [p.lift,p.fit,p.opacity,p.ray,p.flash,p.blink,p.light])assert.ok(value>=0&&value<=1);
     assert.ok(p.lift>=prior.lift&&p.fit>=prior.fit&&p.opacity<=prior.opacity);
-    if(p.fit>0){
-      assert.equal(p.lift,1);
+    if(p.fit>0)assert.equal(p.lift,1);
+    if(p.ray>0){
       assert.equal(p.chairYaw,last.yaw);
       assert.equal(p.yaw,last.yaw);
     }
