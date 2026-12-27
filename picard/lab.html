@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Picard’s Ready Room · Scene Lab</title>
+<title>Bridge &amp; Ready Room · Scene Lab</title>
 <!-- fonts -->
 <style>
 <!-- styles -->
@@ -12,8 +12,22 @@
 #loading{position:absolute;inset:0;display:grid;place-items:center;background:var(--surface);z-index:3}
 #lids{position:absolute;inset:-3%;width:106%;height:106%;pointer-events:none;filter:blur(7px)}
 #stage.plan #view{cursor:crosshair}
+#mapPins{position:absolute;inset:0;pointer-events:none}
+#mapPins button{position:absolute;transform:translate(-50%,-50%);pointer-events:auto;
+  border-radius:50%;border:1px solid #ffe2bf;width:18px;height:18px;background:#20191fd9;
+  padding:0;box-shadow:0 1px 6px #1b141b99}
+#mapPins button::after{content:"";width:8px;height:8px;background:var(--peach);border-radius:50%}
+#mapPins button:is(:hover,:focus-visible){outline:2px solid var(--peach);z-index:1}
+#cutaway label{display:flex;align-items:center;gap:7px;margin-top:12px;font-size:14px}
 #stage.pano #view{cursor:zoom-in}
 #panoramas{margin:10px 0 0}
+#panoramas.aboard{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
+#panoramas.aboard button{height:30px}
+#destinations{margin:0 0 17px}
+#destinations nav button{padding:0 9px;flex:1}
+#crossing,#practice{width:100%;margin-top:9px;gap:9px}
+#crossing svg{color:var(--peach)}
+#stage:is(.crossing,.gaming) :is(#movement,#navHelp){display:none}
 #panoramas button{padding:0}
 #compare{margin-bottom:17px}
 #compare p{margin-top:8px}
@@ -24,7 +38,7 @@
 #chapters{grid-template-columns:repeat(2,minmax(0,1fr))}
 #chapters button{gap:2px}
 #gameButton{margin-top:12px;width:100%}
-aside section:first-of-type, #compare, #cutaway{border:0;padding-top:0;margin-top:0}
+aside section:first-of-type, #destinations, #compare, #cutaway{border:0;padding-top:0;margin-top:0}
 #framing,#pickup{margin-bottom:18px}
 #transport{margin-top:7px}
 #low{display:flex;gap:8px;align-items:center;margin-top:18px}
@@ -40,7 +54,7 @@ aside section:first-of-type, #compare, #cutaway{border:0;padding-top:0;margin-to
     <svg viewBox="0 0 40 40" aria-hidden="true" fill="none" stroke="var(--peach)" stroke-width="1.9">
       <ellipse cx="20" cy="21" rx="19" ry="6" transform="rotate(-38 20 21)"/>
       <circle cx="20" cy="21" r="12"/><path fill="var(--peach)" stroke="none" d="M31 0q0 6 6 6-6 0-6 6 0-6-6-6 6 0 6-6"/>
-    </svg>Picard’s Ready Room <small>SCENE LAB</small>
+    </svg>Bridge &amp; Ready Room <small>SCENE LAB</small>
   </div>
   <nav aria-label="Workspace">
     <button data-mode="walk" aria-pressed="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m16 8-2 6-6 2 2-6z"/></svg>Explore</button>
@@ -52,9 +66,10 @@ aside section:first-of-type, #compare, #cutaway{border:0;padding-top:0;margin-to
 <main>
   <article>
     <div id="stage">
-      <canvas id="view" tabindex="0" aria-label="Ready room. Drag to look around, WASD to walk, Q and E for height."></canvas>
+      <canvas id="view" tabindex="0" aria-label="Bridge and ready room. Drag to look around, WASD to walk, Q and E for height."></canvas>
+      <div id="mapPins" role="group" aria-label="Panorama positions on deck one" hidden></div>
       <canvas id="lids" width="960" height="640" hidden></canvas>
-      <div id="loading" role="status">Preparing the ready room…</div>
+      <div id="loading" role="status">Preparing deck one…</div>
       <div class="tag" id="location"><span id="name"></span><span id="bearing"></span></div>
       <div id="tools" class="row">
         <button class="icon" id="focus" title="Expand view (F)" aria-label="Expand view"><svg viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></svg></button>
@@ -77,6 +92,7 @@ aside section:first-of-type, #compare, #cutaway{border:0;padding-top:0;margin-to
     </div>
   </article>
   <aside>
+    <p id="gameError" role="alert" hidden>Couldn’t start the game. Check WebGL support and try again.</p>
     <section id="pickup" hidden>
       <h1>Change of wearer</h1>
       <p>Look around, take the headset from the shelf and turn toward the door. Playback continues into a level 32 practice game.</p>
@@ -86,7 +102,14 @@ aside section:first-of-type, #compare, #cutaway{border:0;padding-top:0;margin-to
       <h2>Jump to</h2>
       <div id="chapters"></div>
       <button id="gameButton">Skip to game</button>
-      <p id="gameError" role="alert" hidden>Couldn’t start the game. Check WebGL support and try again.</p>
+
+    </section>
+    <section id="destinations">
+      <nav aria-label="Deck one">
+        <button id="office">Ready room</button><button id="bridge">Bridge</button>
+      </nav>
+      <button id="crossing"><svg viewBox="0 0 24 24"><path d="M3 21h18M6 21V3h12v18M3 12h11m-4-4 4 4-4 4"/></svg><span id="route"></span></button>
+      <button id="practice" hidden>Play level 48 from chair</button>
     </section>
     <section id="compare">
       <div class="row between"><h2>Panorama views</h2><button id="return" class="text" hidden>Exit 360°</button></div>
@@ -98,7 +121,8 @@ aside section:first-of-type, #compare, #cutaway{border:0;padding-top:0;margin-to
       <div id="cameraSliders"></div>
     </section>
     <section id="cutaway" hidden>
-      <h1>Room layout</h1><p>Click a spot to explore from there. The bridge door is at the top, with the star window behind the desk at the bottom.</p>
+      <h1>Room layout</h1><p>The main viewer is at the bottom and the ready room is on the right. Select a dot for a panorama or click the floor to walk there.</p>
+      <label><input type="checkbox" id="showPins" checked> Panorama positions</label>
     </section>
     <section>
       <div class="row between"><h1>Lighting</h1><button id="reset" class="text">Reset</button></div>
@@ -108,6 +132,7 @@ aside section:first-of-type, #compare, #cutaway{border:0;padding-top:0;margin-to
     <section>
       <h1>Entry</h1>
       <div id="doorSlider"></div>
+      <p>Walk toward the shared door to open it, or use the slider to hold it open. The washroom door opens as you approach the replicator.</p>
     </section>
   </aside>
 </main>

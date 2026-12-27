@@ -110,6 +110,8 @@ Open [`picard-lab.html`](picard-lab.html) offline and choose **Play handoff**. L
 ![The rebuilt ready room from the bridge entrance](docs/images/picard-office.png)
 
 - In **Explore**, select a camera, drag to look around, walk with **WASD**, and use **Q** and **E** for height. **F** expands the view. Click a spot on the [floor plan](docs/images/picard-plan.png) to move there.
+- Enter the [side alcove](docs/images/picard-alcove.png) and turn right, opposite the [replicator](docs/images/picard-replicator.png). A privacy panel opens as you approach the [washroom](docs/images/picard-washroom.png). The deck drawing suggests a sink and toilet here. Their design and the sliding panel are estimates because the panoramas only show the entrance.
+- **[Display model](docs/images/picard-model.png)** looks along the four engine pods toward the saucer. **[Lounge](docs/images/picard-lounge.png)** shows the sofa, painting and two glass display tables. **[Statue display](docs/images/picard-statue.png)** shows how the table follows the wall beside the sofa.
 - The **Panorama views** buttons render the model in all directions from five positions estimated from the linked images. Select a number, then click anywhere in the panorama to face that way. **Exit 360°** restores the previous view. The lab works without the external images.
 - Choose **Handoff** to scrub, pause or jump to a particular moment. **Blink**, **Fade** and **Cut** replay the switch from your last Explore view. The lab uses another angle in the office as a stand-in for the outgoing room.
 - **Play view** holds on the final frame without the board. Use **Skip to game** to start practice immediately and **Return to handoff** to leave the board. Replaying the sequence starts a fresh practice round.
@@ -124,6 +126,32 @@ The five [Star Trek Panorama](https://mijofr.github.io/st-panorama/) views infor
 | [02](https://mijofr.github.io/st-panorama/panorama-assets/panoramas/ENTD_READYROOM_02.webp) | [Across the desk](docs/images/picard-desk.png) | Gold display model, open alcove, circular aquarium and tall window |
 | [03](https://mijofr.github.io/st-panorama/panorama-assets/panoramas/ENTD_READYROOM_03.webp) | [Lounge](docs/images/picard-lounge.png) | Sofa, space painting, bust, glass cabinets and illuminated book |
 | [04](https://mijofr.github.io/st-panorama/panorama-assets/panoramas/ENTD_READYROOM_04.webp) | Desk chair | Terminal to the left, orange file holder to the right and bridge door ahead |
+
+## Main bridge
+
+Open [the bridge](picard-lab.html#bridge) or select **Bridge** in the ready-room lab. Both rooms share a single offline file. **Walk to bridge** starts in the office, passes through the sliding doors beside the forward port turbolift and turns toward the main viewer. **Walk to ready room** takes the [reverse route](docs/images/bridge-to-office.png). Stop the walk with **Esc**, a drag in the scene or a movement key.
+
+![The command area from the ready-room lobby](docs/images/bridge-lobby.png)
+
+- Walk with **WASD** or the on-screen arrows. The door opens on approach. Set **Bridge door** to 100% to keep it open and [look through from the desk](docs/images/bridge-door.png). The turbolift, conference and other side doors are scenery.
+- The [floor plan](docs/images/picard-plan.png) follows the deck drawing with the main viewer at the bottom and the ready room on the right. Click a dot to open its panorama or click the floor to jump between rooms. Uncheck **Panorama positions** to hide the dots. Both ramps rise to the [tactical rail](docs/images/bridge-tactical.png) and the aft stations. The camera can pass through furniture for close inspection.
+- Use the camera strip to inspect the [command seats](docs/images/bridge-seats.png), [captain’s controls](docs/images/bridge-controls.png) and [vaulted ceiling](docs/images/bridge-ceiling.png).
+- **[Wing console](docs/images/bridge-wing.png)** looks across one of the illuminated consoles beside the command seats. **[Port ramp aft](docs/images/bridge-ramp.png)** shows the sloped screen at the end of the rear bank and the inward-facing door control.
+- Facing the science stations, the [conference lobby](docs/images/bridge-conference.png) is on the left. Turn back around the end of the lockers to see the [Head door](docs/images/bridge-head.png). Panorama [05](docs/images/bridge-landing.png) shows both doors. On the floor plan, the line along the Head door runs through flight deck dot 11. The conference door faces the starboard edge of the main viewer.
+- On the right, the [lift lobby](docs/images/bridge-lift.png) has a single diagonal door between two short returns. **[Aft bank](docs/images/bridge-aft.png)** looks across tactical at the five workstations and two angled end displays.
+- **[Station lights](docs/images/bridge-lights.png)** looks back from the main viewer at the lights wrapping around both forward consoles. **[Flight consoles](docs/images/bridge-flight.png)** shows the glass and outer supports from the aisle. **[Viewer surround](docs/images/bridge-viewer.png)** looks across the lower controls and up into the curved hood.
+- Choose **Play level 48 from chair** for [a practice board](docs/images/bridge-game.png) facing the viewer. **Return to bridge** restores the lab. **Play handoff** still runs the ready-room pickup and starts level 32. Both practices use a fresh score with no leaderboard entry.
+
+The fourteen numbered bridge buttons render [panoramas of the model](docs/images/bridge-panorama.png). Click inside a panorama to see that direction in perspective. I estimated the room dimensions and camera positions by comparing the bearings of door frames, lockers and screen corners in several [Star Trek Panorama](https://mijofr.github.io/st-panorama/) views. I checked the angles of the recesses in perspective to account for the curvature of the panoramas. The lab generates the geometry, starfields and displays locally.
+
+| Reference positions | Area |
+| --- | --- |
+| [00](https://mijofr.github.io/st-panorama/panorama-assets/panoramas/ENTD_BRIDGE_00.webp) · [01](https://mijofr.github.io/st-panorama/panorama-assets/panoramas/ENTD_BRIDGE_01.webp) · [02](https://mijofr.github.io/st-panorama/panorama-assets/panoramas/ENTD_BRIDGE_02.webp) | Port aisle, ramp and aft lift |
+| [03](https://mijofr.github.io/st-panorama/panorama-assets/panoramas/ENTD_BRIDGE_03.webp) · [04](https://mijofr.github.io/st-panorama/panorama-assets/panoramas/ENTD_BRIDGE_04.webp) | Tactical station |
+| [05](https://mijofr.github.io/st-panorama/panorama-assets/panoramas/ENTD_BRIDGE_05.webp) · [06](https://mijofr.github.io/st-panorama/panorama-assets/panoramas/ENTD_BRIDGE_06.webp) · [07](https://mijofr.github.io/st-panorama/panorama-assets/panoramas/ENTD_BRIDGE_07.webp) | Conference doors, starboard ramp and lockers |
+| [08](https://mijofr.github.io/st-panorama/panorama-assets/panoramas/ENTD_BRIDGE_08.webp) · [09](https://mijofr.github.io/st-panorama/panorama-assets/panoramas/ENTD_BRIDGE_09.webp) | Looking aft and main viewer |
+| [10](https://mijofr.github.io/st-panorama/panorama-assets/panoramas/ENTD_BRIDGE_10.webp) | Ready-room door beside the forward lift |
+| [11](https://mijofr.github.io/st-panorama/panorama-assets/panoramas/ENTD_BRIDGE_11.webp) · [12](https://mijofr.github.io/st-panorama/panorama-assets/panoramas/ENTD_BRIDGE_12.webp) · [13](https://mijofr.github.io/st-panorama/panorama-assets/panoramas/ENTD_BRIDGE_13.webp) | Helm, command chairs and overhead view |
 
 ## Turbolift
 
@@ -167,9 +195,12 @@ The door signs and route follow [the episode's deck 11 and 36 shots](https://www
 | `crusher/interior.mjs`, `crusher/furnishings.mjs`, `crusher/studio.mjs` | Quarters architecture, lighting, objects, materials and modeling helpers |
 | `crusher/bathroom.mjs` | Vanity, mirror reflection, shower screen and bathroom fixtures |
 | `scripts/embed-crusher.mjs` | Packages the quarters workspace for offline use |
-| `picard-lab.html`, `scripts/embed-picard.mjs` | Standalone ready room and its packaging script |
-| `picard/lab.html`, `picard/lab.mjs` | Ready-room cameras, controls and transition preview |
+| `picard-lab.html`, `scripts/embed-picard.mjs` | Connected bridge and ready-room lab and its packaging script |
+| `picard/lab.html`, `picard/lab.mjs` | Deck selection, cameras, walking and transition preview |
 | `picard/plan.mjs`, `picard/shell.mjs`, `picard/room.mjs`, `picard/decor.mjs` | Layout, pickup timing, architecture, furniture and props |
+| `picard/bridge-plan.mjs` | Portal alignment, floor heights, bridge camera positions and guided walks |
+| `picard/bridge.mjs`, `picard/vault.mjs` | Bridge walls, ramps, door bays, viewer and vaulted ceiling |
+| `picard/stations.mjs`, `picard/displays.mjs` | Bridge furniture, station geometry, procedural displays and door labels |
 | `picard/panorama.mjs` | Camera positions and cylindrical projection for 360° comparison |
 | `scene-lab/studio.mjs` | Modeling, texture and material helpers shared by the quarters and ready room |
 | `scene-lab/workspace.css`, `scripts/scene-lab.mjs` | Styles and local asset loading shared by the scene labs |

@@ -1,6 +1,6 @@
 # Proposed scene sequence
 
-This is a proposal for the playable game. The [ready-room lab](../picard-lab.html) previews one handoff in isolation. The playable file still has its original level schedule.
+This is a proposal for the playable game. The [ready-room lab](../picard-lab.html) previews the level 32 handoff and connects to a [walkable bridge](../picard-lab.html#bridge) with level 48 practice. The shared door lets you check the layout independently of level progression. The playable file still has its original level schedule.
 
 ## Pacing
 
@@ -33,5 +33,5 @@ Open [Picard’s ready room](../picard-lab.html) and choose **Play handoff**. Th
 1. Review the room pan, pickup and playable view in the lab. Then test the starfield match and the two routes through the quarters. Target about 10–12 seconds for the first tour and 2–3 seconds for later switches without a tour or headset pickup.
 2. Give every location an entry, a playing pose or path, and an exit. Route the existing level-clear event through that sequence once. Finish scoring and clear old shots before moving. Keep one game session with the same mode, score, records and normal per-level rules. Freeze the timer, spawning, input and miss penalties while play is unavailable.
 3. Draw the playfield in its existing camera space, independent of the background camera. Keep its scale, angle and aim fixed during the Ten Forward walk. Preserve the level 47 shortcut and the existing lift travel.
-4. Build Ten Forward and the bridge in separate previews, then package the approved scenes into the offline game. Retain only the current scene and the incoming scene during a handoff. Release unused resources and cancel pending callbacks on restart or exit.
+4. Build Ten Forward and review the bridge practice view, then package the approved scenes into the offline game. Retain only the current scene and the incoming scene during a handoff. Release unused resources and cancel pending callbacks on restart or exit.
 5. Verify both game modes at every boundary, including skip, pause, restart, held input, wide and narrow screens, and level 49. Skip should land exactly on the next playable pose. Reduced motion should go directly to the seated or stationary view with a brief fade. Never charge timed play for a tour.

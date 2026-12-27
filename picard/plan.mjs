@@ -37,9 +37,62 @@ export function offsetPath(path,depth){
     return [x-dz*d,z+dx*d];
   });
 }
+// In sofa coordinates the last wall runs from the desk to the back of
+// the seat. Trim its inset contour at the seat front and the end of the arm.
+export function statueTableOutline(inset=0,backOnly=false){
+  const w=wallByName.lounge,front=.881-inset,arm=-.994-inset;
+  const edge=offsetPath(perimeter,.034+inset);
+  const back=[...edge.slice(runs.at(-1)),edge[0]].map(([x,z])=>[
+    (x-w.x)*w.nz-(z-w.z)*w.nx,(x-w.x)*w.nx+(z-w.z)*w.nz
+  ]);
+  const [[x,z],[u,v]]=back;
+  back[0]=[x+(u-x)*(front-z)/(v-z),front];
+  while(back.at(-2)[0]>=arm)back.pop();
+  const [a,b]=back.at(-2),[c,d]=back.pop();
+  back.push([arm,b+(d-b)*(arm-a)/(c-a)]);
+  if(backOnly)return back;
+  // The exposed corner turns smoothly from the sofa onto the straight lip.
+  const r=.144-inset;
+  for(let i=0;i<=12;i++){
+    const angle=i*Math.PI/24;
+    back.push([arm-r+r*Math.cos(angle),front-r+r*Math.sin(angle)]);
+  }
+  return back;
+}
 // The return by the display model makes the floor concave. Project clicks
 // outside the inset outline onto its closest edge, including the recess.
-const walkable=offsetPath(perimeter,.12);
+// The alcove turns right behind the jamb. Keep the crown and ceiling
+// perimeter continuous above it while extending the walkable footprint.
+export const washroom={door:.684,width:.816,back:2.064,centre:-.797};
+export const alcovePath=[[-.478,0],[-.478,-1.354],[washroom.back,-1.354],[washroom.back,-.24],[.478,-.24],[.478,0]];
+const alcoveWall=wallByName.alcove;
+export function inAlcove(x,y,z){
+  const w=alcoveWall;
+  return [w.x+x*w.nz+z*w.nx,y,w.z-x*w.nx+z*w.nz];
+}
+// The partition stays closed from the desk. Drive it by distance to the
+// side opening so walking, plan jumps and the still cameras agree.
+export function privacyOpening(x,z){
+  const w=alcoveWall,dx=x-w.x,dz=z-w.z;
+  const u=dx*w.nz-dz*w.nx,v=dx*w.nx+dz*w.nz;
+  const distance=Math.hypot(u-washroom.door,v-washroom.centre);
+  const t=Math.min(1,Math.max(0,(1.04-distance)/.49));
+  return t*t*(3-2*t);
+}
+const jambs=[washroom.door-.065,washroom.door+.065];
+function privacyPosts(sign){
+  const [a,b]=sign<0?jambs:jambs.slice().reverse();
+  const wall=washroom.centre+sign*.557,edge=washroom.centre+sign*washroom.width/2;
+  return [[a,wall],[a,edge],[b,edge],[b,wall]];
+}
+const alcoveBoundary=[...alcovePath.slice(0,2),...privacyPosts(-1),...alcovePath.slice(2,4),
+  ...privacyPosts(1),...alcovePath.slice(4)];
+export const officeFloor=perimeter.slice();
+officeFloor.splice(runs[walls.indexOf(alcoveWall)]+1,0,...alcoveBoundary.map(([x,z])=>{
+  const [u,,v]=inAlcove(x,0,z);
+  return [u,v];
+}));
+const walkable=offsetPath(officeFloor,.12);
 export function confine(x,z){
   let nearest,dist=Infinity,inside=false;
   for(let i=0;i<walkable.length;i++){
@@ -97,11 +150,14 @@ export const views=[
   ['Bridge door',seat,[bridgeX,.90,wallByName.bridge.z],65],
   ['Lounge',[1.63,1.5,.77],[-2.02,1.06,-1.65],59,'03'],
   ['Aquarium',[1.17,1.39,.554],[2.48,1.34,1.12],57],
-  ['Display model',[.671,1.4,-1.154],[1.84,1.21,-.81],51],
+  ['Display model',[1.117,1.567,-.299],[1.748,1.247,-1.011],42],
   ['From the sofa',[-.789,1.491,-.288],[.411,1.155,1.318],64,'01'],
   ['Headset',seat,[headsetRest[0],.971,headsetRest[2]],32],
   ['Across the desk',[1.015,1.51,-.51],[-.011,1.162,1.513],70,'02'],
   ['Side alcove',[.703,1.47,.107],[2.712,1.144,-.057],68],
   ['Book display',[-.097,1.469,-1.31],[-.791,.808,-2.42],47],
-  ['Mineral shelf',[-.156,1.367,1.487],[-.456,1.017,2.082],68]
+  ['Mineral shelf',[-.156,1.367,1.487],[-.456,1.017,2.082],68],
+  ['Replicator',[3.57,1.358,.081],[3.156,1.188,-.829],57],
+  ['Statue display',[-1.073,1.334,-.31],[-2.526,.586,-.302],48],
+  ['Washroom',inAlcove(.41,1.36,-.793),inAlcove(1.955,.956,-.8),68]
 ];

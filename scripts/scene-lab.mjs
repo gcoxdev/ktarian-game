@@ -1,7 +1,7 @@
 // Reuse the local libraries in the playable file for offline workspaces.
 import { readFileSync } from 'node:fs';
 
-export function sceneLabAssets(bundled) {
+export function sceneLabAssets(bundled, withDoorLabels=false) {
   function section(name) {
     const a = '<!-- BEGIN embedded ' + name + ' -->';
     const b = '<!-- END embedded ' + name + ' -->';
@@ -11,7 +11,7 @@ export function sceneLabAssets(bundled) {
   }
   return {
     styles: readFileSync(new URL('../scene-lab/workspace.css', import.meta.url),'utf8'),
-    fonts: section('fonts').replace(/^.*Ktarian Turbolift Label.*$/m, ''),
+    fonts: withDoorLabels ? section('fonts') : section('fonts').replace(/^.*Ktarian Turbolift Label.*$/m, ''),
     three: section('Three.js'),
     icons: section('icons')
   };

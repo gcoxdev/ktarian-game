@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { Script } from 'node:vm';
 import { buildPicardLab } from '../scripts/embed-picard.mjs';
 import { panoramaRay, surveys } from '../picard/panorama.mjs';
-import { bridgeX, chapters, confine, credenza, duration, headsetRest, pickupPose, seat, views, walls, perimeter, wallByName } from '../picard/plan.mjs';
+import { bridgeX, chapters, confine, credenza, duration, headsetRest, pickupPose, seat, views, walls, officeFloor, wallByName, statueTableOutline, inAlcove, privacyOpening, washroom } from '../picard/plan.mjs';
 
 test('the ready room, local headset and controls ship in one up-to-date offline file',async()=>{
   const file=await readFile(new URL('../picard-lab.html',import.meta.url),'utf8');
@@ -12,21 +12,40 @@ test('the ready room, local headset and controls ship in one up-to-date offline 
   assert.ok(file.includes('var THREE=')&&file.includes('function makeRisaHeadset('));
   assert.ok(!/<script[^>]*\bsrc=|^\s*import\s/m.test(file));
   const source=file.split('<script type="module">')[1].split('</script>')[0];
-  new Script(source.replace(/^export /gm,''),{filename:'picard-lab.html'});
+  new Script('(async()=>{'+source.replace(/^export /gm,'')+'})()', {filename:'picard-lab.html'});
   assert.ok(!/\bfetch\s*\(/.test(source));
   const game=JSON.parse(file.split('<script id="gameSource" type="application/json">')[1].split('</script>')[0]);
   assert.ok(game.includes('<html lang="en" data-game-layer>'));
   assert.ok(game.includes('var THREE=parent.THREE'));
   assert.ok(!/<script[^>]*\bsrc=|^\s*import\s/m.test(game));
-  assert.ok(source.includes("layer.dataset.previewLevel='32'"));
+  assert.ok(source.includes("layer.dataset.previewLevel=startLevel"));
   assert.ok(game.includes('state.scoreEligible = startLevel === 1'));
+});
+
+test('the statue case follows the wall and its straight front aligns with the sofa',()=>{
+  const wall=wallByName.lounge;
+  for(const inset of [0,.005,.019,.036,.053]){
+    const outline=statueTableOutline(inset);
+    const [left,front]=outline[0],[right,end]=outline.at(-1);
+    assert.equal(front,end);
+    assert.ok(right-left>.5&&Math.abs(front+inset-.88)<.01);
+    for(const [x,z] of outline){
+      assert.ok(x<-.98-inset);
+      const px=wall.x+x*wall.nz+z*wall.nx,pz=wall.z-x*wall.nx+z*wall.nz;
+      for(const [i,[a,b]] of officeFloor.entries()){
+        const [u,v]=officeFloor[(i+1)%officeFloor.length],dx=u-a,dz=v-b;
+        const t=Math.max(0,Math.min(1,((px-a)*dx+(pz-b)*dz)/(dx*dx+dz*dz)));
+        assert.ok(Math.hypot(px-a-t*dx,pz-b-t*dz)>.032+inset);
+      }
+    }
+  }
 });
 
 test('all camera views and floor plan clicks stay inside the curved perimeter',()=>{
   function inside(x,z){
     let crossings=0;
-    for(let i=0;i<perimeter.length;i++){
-      const [a,b]=perimeter[i],[u,v]=perimeter[(i+1)%perimeter.length];
+    for(let i=0;i<officeFloor.length;i++){
+      const [a,b]=officeFloor[i],[u,v]=officeFloor[(i+1)%officeFloor.length];
       const dx=u-a,dz=v-b;
       if((b>z)!==(v>z)&&x<a+dx*(z-b)/dz)crossings++;
       const t=Math.min(1,Math.max(0,((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz)));
@@ -138,6 +157,34 @@ test('the bridge door and aquarium line up across the five reference angles',()=
       const {eye,yaw}=panoramaRay(i,column/1420,.5,3.25);
       const bearing=Math.atan2(x-eye[0],eye[2]-z)*180/Math.PI;
       assert.ok(Math.abs((bearing-yaw+540)%360-180)<6);
+    }
+  }
+});
+
+test('the replicator and its side recess are reachable through the existing doorway',()=>{
+  const {x,z,nx,nz}=wallByName.alcove;
+  const local=(u,v)=>[x+nz*u+nx*v,z-nx*u+nz*v];
+  for(let i=0;i<24;i++){
+    const entry=local(0,.3-.048*i);
+    const recess=local(.042*i,-.67);
+    assert.deepEqual(confine(...entry),entry);
+    assert.deepEqual(confine(...recess),recess);
+  }
+  const behind=local(-.72,-.67);
+  assert.notDeepEqual(confine(...behind),behind);
+});
+
+test('the privacy screen conceals the washroom and clears its doorway on approach',()=>{
+  for(const [[x,,z]] of surveys)assert.equal(privacyOpening(x,z),0);
+  for(const [name,[x,,z]] of views){
+    if(name==='Replicator'||name==='Washroom')assert.equal(privacyOpening(x,z),1);
+  }
+  for(const offset of [-.256,0,.256]){
+    for(let i=0;i<=32;i++){
+      const u=i*.041;
+      const [x,,z]=inAlcove(u,0,washroom.centre+offset);
+      assert.deepEqual(confine(x,z),[x,z]);
+      if(Math.abs(u-washroom.door)<.25)assert.equal(privacyOpening(x,z),1);
     }
   }
 });

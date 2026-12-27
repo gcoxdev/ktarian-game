@@ -8,10 +8,10 @@ export const surveys=[
   [[0,1.22,1.34],16.8]
 ];
 const aspect=2496/768;
-export function panoramaRay(index,x,y,ratio){
+export function panoramaRay(index,x,y,ratio,points=surveys){
   const u=(x-.5)*Math.max(1,ratio/aspect),v=(.5-y)*Math.max(1,aspect/ratio);
   if(Math.abs(u)>.5||Math.abs(v)>.5)return null;
-  return {eye:[...surveys[index][0]],yaw:surveys[index][1]+360*u,
+  return {eye:[...points[index][0]],yaw:points[index][1]+360*u,
     pitch:Math.atan(v*2*Math.PI/aspect)*180/Math.PI,fov:62};
 }
 
@@ -45,8 +45,8 @@ export function makePanorama(T){
   const scene=new T.Scene(),camera=new T.Camera();
   const quad=new T.Mesh(new T.PlaneGeometry(2,2),material);
   quad.frustumCulled=false;scene.add(quad);
-  return (renderer,room,index,ratio)=>{
-    const [eye,yaw]=surveys[index];
+  return (renderer,room,index,ratio,points=surveys)=>{
+    const [eye,yaw]=points[index];
     capture.position.set(...eye);
     capture.update(renderer,room);
     material.uniforms.heading.value=yaw*Math.PI/180;

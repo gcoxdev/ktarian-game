@@ -1,4 +1,4 @@
-import { credenza } from './plan.mjs';
+import { credenza, statueTableOutline } from './plan.mjs';
 // Small practical props and painted surfaces. All artwork is drawn locally.
 export function makeDecor(studio){
   const {T,pi,tau,random,texture,gradient,grain,mat,basic,group,mesh,box,ball,
@@ -17,11 +17,11 @@ export function makeDecor(studio){
         for(let i=0;i<1400;i++){
           const a=random()*pi*2,u=random()**1.4,r=136*u;
           const phase=a*.32+u*4+(i%2?pi:0);
-          mist(196+r*Math.cos(phase),387+r*Math.sin(phase)*.61,random()*33+3,'#e45c2b0c');
+          mist(204+r*Math.cos(phase),388+r*Math.sin(phase)*.89,random()*33+3,'#e45c2b0c');
         }
-        for(let i=0;i<820;i++){
-          const u=random(),x=536+242*u+(random()-.5)*u*226;
-          mist(x,189+232*u+random()*101,10+random()*84,'#ffc5120b');
+        for(let i=0;i<1060;i++){
+          const u=random(),x=492+315*u+(random()-.5)*u*356;
+          mist(x,158+241*u+random()*133,3+random()*53,'#eabf160e');
         }
         for(let i=0;i<310;i++)mist(204+random()*551,random()*236,8+random()*125,'#3669a30c');
         c.globalCompositeOperation='source-over';
@@ -34,23 +34,41 @@ export function makeDecor(studio){
       }
       c.globalAlpha=1;
       if(!painting)return;
-      c.save();c.translate(389,149);c.rotate(.126);
+      for(let i=0;i<1600;i++){
+        const t=random(),radius=random()**2*172*t;
+        const x=505+341*t+radius*(random()*2-1),y=177+261*t+radius*(random()*2-1);
+        c.strokeStyle=i%2?'#ffdf7240':'#b47b2f47';
+        c.beginPath();c.moveTo(x,y);c.lineTo(x+random()*30,y+random()*21);c.stroke();
+      }
+      c.save();c.translate(377,156);c.rotate(.108);
       function oval(x,y,w,h,color){
         c.fillStyle=color;c.beginPath();c.ellipse(x,y,w,h,0,0,tau);c.fill();
       }
       const hull=c.createLinearGradient(0,-34,0,95);
       ['#d5ecff','#6489a9','#2e496a','#8aabc2','#ecdb7a'].forEach((v,i)=>hull.addColorStop(i/4,v));
       for(const i of [-1,1]){
-        c.save();c.translate(228,i*33+25);
+        c.save();c.translate(182,i*24+25);
         oval(0,0,112,12,'#45607e');oval(-5,-5,108,9,'#a7c3dc');
         oval(-97,-4,18,7,'#f5b782');oval(11,0,89,3,'#83d8ff');c.restore();
         c.strokeStyle='#b1c8c3';c.lineWidth=13;c.beginPath();c.moveTo(107,69);c.lineTo(206,i*33+25);c.stroke();
       }
       oval(100,69,115,28,hull);oval(65,36,52,39,hull);
-      oval(0,6,214,37,'#111b38');oval(0,0,217,34,hull);
+      oval(0,6,248,37,'#111b38');oval(0,0,248,34,hull);
       oval(0,-13,131,21,'#81a3be');oval(0,-19,61,17,hull);oval(0,-32,24,7,'#c9d4e6');
-      for(let i=0;i<74;i++)oval(210*Math.cos(i*.043),4+30*Math.sin(i*.043),1.65,1.5,'#ffe8b1');
-      c.restore();mist(625,214,94,'#fffeb3b5');grain(c,w,h,37,7);
+      for(let i=0;i<74;i++)oval(241*Math.cos(i*.043),4+30*Math.sin(i*.043),1.65,1.5,'#ffe8b1');
+      for(let j=0;j<4;j++){
+        c.strokeStyle='#182d455f';c.lineWidth=1.4;c.beginPath();
+        c.ellipse(0,-4,211-j*19,27-j*4,0,0,tau);c.stroke();
+      }
+      for(let j=0;j<45;j++)oval(30+j*3.5,65+10*Math.sin(j*.082),1.1,1.2,'#efedce');
+      c.restore();mist(556,216,144,'#fff5478a');mist(607,207,28,'#fffef5');
+      for(let j=0;j<22;j++)oval(397+j*6,198+j*.44,2.2,1.4,'#fffece');
+      oval(450,202,13,6,'#fbfff9');oval(505,206,5,4,'#f9fff9');
+      for(let j=0;j<340;j++){
+        const x=120+random()*530,y=25+random()*340;
+        c.strokeStyle='#6d9dc02b';c.beginPath();c.moveTo(x,y);c.lineTo(x+6,y+11);c.stroke();
+      }
+      grain(c,w,h,48,9);
     });
   }
   const lcars=texture(768,476,(c,w,h)=>{
@@ -280,58 +298,87 @@ export function makeDecor(studio){
   }
 
   function lounge(g,{black,walnut,fabric,trim}){
-    const seam=mat(0xa96e50,.91);
+    const seam=mat(0xb87958,.93);
     studio.shadow(g,0,.006,.483,2.69,1.273,.89,true);
-    box(g,black,0,.167,.478,1.697,.215,.584,.078);
-    box(g,black,0,.259,.448,1.801,.134,.734,.062);
-    box(g,fabric,0,.602,.177,1.734,.756,.212,.085).rotation.x=-.134;
+    box(g,black,0,.142,.412,1.633,.236,.518,.059);
+    // The corners of the upholstered deck turn back towards the two cases.
+    // Follow that chamfer through both the plinth and the cushion edges.
+    const skirt=new T.Shape();
+    skirt.moveTo(-.954,-.156);skirt.lineTo(.954,-.156);
+    skirt.lineTo(.954,-.643);skirt.lineTo(.731,-.873);
+    skirt.lineTo(-.731,-.873);skirt.lineTo(-.954,-.643);skirt.closePath();
+    const plinth=extrude(g,black,skirt,.038,0,.021);
+    plinth.rotation.x=-pi/2;plinth.position.y=.238;
+    box(g,fabric,0,.626,.159,1.814,.724,.167,.048).rotation.x=-.134;
     for(const j of [-1,1]){
-      const seat=group(g,.395*j,.37,.495);seat.rotation.x=-.062;
-      const back=group(g,j*.408,.702,.292);back.rotation.x=-.186;
-      box(seat,fabric,0,0,0,.784,.156,.729,.076);
-      box(back,fabric,0,0,0,.808,.584,.177,.061);
-      for(let k=1;k<6;k++){
-        const x=(k-3)*.13;
-        tube(seat,seam,.001,[[x,.077,-.245],[x,.079,.054],[x,.076,.279],[x,.062,.34],[x,.005,.363]]);
-        tube(back,seam,.001,[[x,-.257,.082],[x,.135,.089],[x,.25,.087],[x,.291,.031]]);
+      const back=group(g,j*.451,.709,.293);
+      back.rotation.x=-.204;
+      contour(back,fabric,[[-.288,0,0,0],[-.287,.001,.403,.066],
+        [-.264,.009,.444,.084],[0,.009,.45,.096],[.238,.004,.447,.086],
+        [.273,0,.433,.07],[.283,0,.408,.051],[.284,0,0,0]],.265);
+      // Sweep the seat from the inner seam, banking up into a very low
+      // arm at the clipped end. The inflection also locates the welt.
+      const seat=group(g,0,0,.517,j*pi/2);
+      seat.rotation.order='YXZ';seat.rotation.x=pi/2;
+      const pad=contour(seat,fabric,[[.003,-.373,0,0],[.007,-.373,.277,.068],
+        [.033,-.373,.341,.083],[.235,-.377,.355,.088],[.602,-.377,.361,.088],
+        [.681,-.382,.355,.087],[.737,-.397,.343,.104],[.805,-.414,.302,.119],
+        [.924,-.435,.237,.13],[.96,-.439,.213,.101],[.975,-.439,0,0]],.4);
+      tube(seat,seam,.0025,Array.from({length:65},(_,i)=>pad(i/64,.7)),false,64);
+      const stand=group(g,1.312*j,0,.531);
+      studio.shadow(stand,0,.005,.013,1.037,1.156,.91,true);
+      // Both cases use a common stack of materials. Only the book case
+      // tapers to a point beside the bridge door.
+      function cabinet(inset){
+        if(j<0){
+          const path=new T.Shape(statueTableOutline(inset).map(([x,z])=>
+            new T.Vector2(x-stand.position.x,stand.position.z-z)));
+          path.closePath();
+          return path;
+        }
+        const path=new T.Shape();
+        path.moveTo(-.323+inset,.386-inset);
+        path.lineTo(-.149,.386-inset);path.lineTo(.398-inset,.055-inset);
+        path.lineTo(.398-inset,-.059);
+        path.lineTo(.077-inset,-.399+inset);
+        path.bezierCurveTo(-.029,-.528+inset,-.301+inset,-.487+inset,-.311+inset,-.302);
+        path.lineTo(-.323+inset,.386-inset);
+        return path;
       }
-      const bolster=group(g,.813*j,0,0);
-      bolster.rotation.x=pi/2;
-      const wing=contour(bolster,fabric,[
-        [.129,-.506,0,0],[.188,-.517,.105,.169],[.262,-.501,.142,.182],
-        [.455,-.47,.153,.162],[.683,-.439,.147,.139],[.769,-.427,.132,.122],
-        [.818,-.42,.091,.09],[.843,-.421,0,0]
-      ],.62);
-      tube(bolster,seam,.0018,Array.from({length:24},(_,i)=>wing(.5+j*.23,.2+.74*i/23)));
-      const stand=group(g,1.306*j,0,.493,j*.068);
-      studio.shadow(stand,0,.005,.013,.956,1.156,.91,true);
-      // Clear-sided cabinets with rounded fronts and a black glass insert.
-      for(const [material,y,h,inset] of [[black,.014,.066,0],[walnut,.616,.041,0],[lacquer,.658,.01,.052]]){
-        const shape=new T.Shape(),k=.307-inset,f=.392-inset;
-        shape.moveTo(-j*k,.379-inset);
-        shape.lineTo(j*(.056-inset),.379-inset);
-        shape.lineTo(j*k,.127-inset);
-        shape.lineTo(j*k,-f+.132);
-        shape.quadraticCurveTo(j*k,-f,j*(k-.13),-f);
-        shape.lineTo(-j*(k-.094),-f);
-        shape.quadraticCurveTo(-j*k,-f,-j*k,-f+.11);
-        shape.closePath();
-        const part=extrude(stand,material,shape,h,0,.004);
+      function layer(material,y,h,inset,bevel){
+        const part=extrude(stand,material,cabinet(inset),h,0,bevel);
         part.rotation.x=-pi/2;part.position.y=y;
       }
-      for(const sign of [-1,1]){
-        box(stand,black,sign*.219,.34,sign===j?-.136:-.312,.061,.549,.086,.011);
-        rod(stand,m.bronze,.009,[sign*.222,.081,.364],[sign*.222,.616,.364]);
+      layer(black,.012,.115,.005,.006);
+      layer(black,.569,.047,.003,.005);
+      layer(walnut,.615,.041,0,.005);
+      layer(lacquer,.656,.006,.053,.002);
+      const glass=cabinet(.019).getPoints(32);
+      studio.patch(stand,m.glass,glass.length-1,1,(u,v)=>{
+        const {x,y}=glass[Math.round(u*(glass.length-1))];
+        return [x,.124+v*.448,-y];
+      });
+      const posts=j<0?[[-.344,.307],[.194,.308],[.275,-.423],[-.157,-.154]]:
+        [[-.299,-.354],[.367,-.026],[.044,.388],[-.291,.286]];
+      for(const [x,z] of posts){
+        rod(stand,m.bronze,.008,[x,.121,z],[x,.571,z]);
       }
-      box(stand,m.glass,0,.345,.379,.441,.537,.008);
-      box(stand,black,0,.345,-.256,.419,.537,.034,.005);
-      for(const sign of [-1,1])box(stand,m.glass,sign*.259,.345,.092,.008,.533,.526);
+      if(j<0){
+        const lining=statueTableOutline(.036,true);
+        studio.patch(g,black,lining.length-1,1,(u,v)=>{
+          const [x,z]=lining[Math.round(u*(lining.length-1))];
+          return [x,.12+v*.455,z];
+        });
+      }else{
+        box(stand,black,-.196,.34,-.352,.219,.471,.039,.006);
+        box(stand,black,.114,.34,-.191,.623,.469,.032,.005).rotation.y=-.546;
+      }
       // A sea fan and a rough mineral bed behind the glass.
       const coral=[m.trim,m.bronze,m.cream];
       for(let i=0;i<58;i++){
-        const a=random()*tau,r=.192*Math.sqrt(random());
+        const a=random()*tau,r=.157*Math.sqrt(random());
         const stone=mesh(stand,new T.IcosahedronGeometry(.024+random()*.027,1),
-          coral[i%3],r*Math.cos(a),.101+.072*(1-r/.192),.122+r*Math.sin(a));
+          coral[i%3],(j<0?0:-.081)+r*Math.cos(a),.141+.072*(1-r/.157),.124+r*Math.sin(a));
         stone.scale.y=.78+random()*.87;
       }
       function sprig(p,a,length,depth){
@@ -339,15 +386,15 @@ export function makeDecor(studio){
         rod(stand,coral[depth%3],.002+depth*.0016,p,q);
         if(depth)for(const sign of [-1,1])sprig(q,a+sign*(.15+.46*random()),length*(.63+random()*.21),depth-1);
       }
-      for(let k=0;k<8;k++)sprig([(k-3.5)*.023,.125,.055+k*.021],(k-3.5)*.167,.087+random()*.033,4);
+      for(let k=0;k<8;k++)sprig([(j<0?0:-.075)+(k-3.5)*.023,.163,.055+k*.021],(k-3.5)*.167,.087+random()*.033,4);
       if(j<0)bust(stand);
       else book(stand);
     }
     box(g,trim,0,1.554,.041,1.611,1.016,.073,.014);
     box(g,walnut,0,1.554,.083,1.566,.979,.025,.006);
-    box(g,m.lining,0,1.554,.097,1.508,.936,.012);
-    box(g,black,0,1.554,.107,1.337,.793,.012);
-    plane(g,basic(0xeddfcf,sky(true)),0,1.554,.114,1.318,.775);
+    box(g,mat(0xc58d6f,.76),0,1.554,.1,1.508,.936,.012);
+    box(g,black,0,1.554,.114,1.333,.754,.017);
+    plane(g,basic(0xeddfcf,sky(true)),0,1.554,.124,1.311,.735);
   }
 
   // Carved stone bust with broad draped shoulders and a turned head.
@@ -364,7 +411,7 @@ export function makeDecor(studio){
     });
     const stone=mat(0xfffbdc,.49,marble,{bumpMap:marble,bumpScale:.0012});
     const relief=mat(0x92855e,.65,marble);
-    const b=group(g,0,.673,.072,.31);
+    const b=group(g,-.005,.673,.072,.31);
     lathe(b,m.groove,0,0,0,[[0,0],[.103,0],[.108,.006],[.101,.018],[0,.018]]);
     contour(b,stone,[
       [.015,0,0,0],[.019,0,.102,.093],[.059,-.006,.143,.112],[.13,-.008,.15,.103],
@@ -403,7 +450,7 @@ export function makeDecor(studio){
     ball(face,stone,0,.031,.066,.016,.004,.006);
   }
   function book(g){
-    const frame=group(g,0,.67,-.053,-.26);
+    const frame=group(g,-.023,.67,-.067,-.17);
     box(frame,m.black,0,.036,0,.494,.063,.25,.019);
     const glass=mat(0xd4e4e8,.14,null,{transparent:true,opacity:.151,depthWrite:false});
     box(frame,glass,0,.268,0,.501,.413,.251,.006);
@@ -430,9 +477,9 @@ export function makeDecor(studio){
       box(page,m.cream,0,0,0,.204,.299,.031,.009);
       plane(page,basic(0xf6f2ee,paper),0,0,.017,.201,.291);
     }
-    box(g,m.groove,0,.682,.251,.353,.023,.184,.01);
+    box(g,m.groove,-.068,.682,.202,.316,.023,.156,.01);
     for(let i=0;i<3;i++)for(let j=0;j<2;j++){
-      const x=(i-1)*.093,z=.213+j*.079;
+      const x=(i-1)*.086-.068,z=.166+j*.072;
       cylinder(g,glass,x,.743,z,.029,.097,.035);
       mesh(g,new T.TorusGeometry(.028,.0017,8,32),m.steel,x,.698,z).rotation.x=pi/2;
       mesh(g,new T.TorusGeometry(.034,.0024,8,32),m.steel,x,.792,z).rotation.x=pi/2;
@@ -449,29 +496,63 @@ export function makeDecor(studio){
     box(top,m.steel,0,1.038,0,.303,.024,.304,.009);
     box(top,m.black,0,1.061,0,.248,.025,.242,.006);
     cylinder(top,m.black,0,1.165,0,.009,.183);
-    const ship=group(top,0,1.294,0,.165);
-    ship.rotation.z=.051;ship.rotation.x=.072;
-    lathe(ship,brass,-.079,0,0,[[0,-.042],[.037,-.041],[.066,-.024],[.164,-.014],
-      [.184,-.005],[.183,.009],[.128,.016],[.089,.024],[.044,.027],[.031,.039],[0,.04]]);
-    for(const r of [.17,.119,.064]){
-      mesh(ship,new T.TorusGeometry(r,.0018,8,64),brassEdge,-.079,.027-r*.092,0).rotation.x=pi/2;
+    // A shallow turned saucer, dorsal bridge, engraved panel lines and
+    // twin aft pylons. Keep the four engine pods clear of the disc rim.
+    const ship=group(top,0,1.298,0,.084);
+    ship.rotation.z=.039;ship.rotation.x=.061;
+    const satin=mat(0xe2ac39,.28,null,{metalness:.39});
+    const burnished=mat(0xffe682,.15,null,{metalness:.57,emissive:0x5a3b04,emissiveIntensity:.31});
+    const disc=group(ship,-.101,0,0);
+    lathe(disc,brass,0,0,0,[[0,-.039],[.024,-.038],[.035,-.03],[.073,-.018],
+      [.139,-.012],[.168,-.006],[.171,-.004],[.171,.004],[.165,.007],
+      [.121,.012],[.065,.018],[.042,.021],[.023,.026],[0,.026]]);
+    function band(r,y,thickness,material){
+      mesh(disc,new T.TorusGeometry(r,thickness,8,96),material,0,y,0).rotation.x=pi/2;
     }
-    for(let i=0;i<36;i++){
-      const a=tau*i/36,cs=Math.cos(a),sn=Math.sin(a);
-      rod(ship,brassEdge,.00065,[-.079+.094*cs,.024,.094*sn],[-.079+.166*cs,.012,.166*sn]);
-      box(group(ship,-.079+.184*cs,0,.184*sn,-a),brassEdge,0,0,0,.002,.003,.009);
+    for(const r of [.048,.074,.122,.149,.159])band(r,.0266-r*.113,.00064,satin);
+    band(.17,.003,.00135,burnished);band(.17,-.004,.0013,brassEdge);
+    band(.037,-.03,.0019,burnished);
+    for(let i=0;i<72;i++){
+      const a=tau*i/72,radial=group(disc,0,0,0,-a);
+      if(i%3===0)rod(radial,satin,.00052,[.049,.021,0],[.164,.008,0]);
+      if(i%6>1)box(radial,brassEdge,.171,0,0,.0009,.0018,.004);
+      if(i%3===1)box(radial,burnished,.14,.01,0,.007,.0014,.003);
     }
-    lathe(ship,brass,-.079,.039,0,[[0,0],[.024,0],[.02,.006],[.016,.007],[.013,.012],[0,.013]]);
-    ball(ship,brass,.095,-.007,0,.128,.037,.066);
-    for(const i of [-1,1])for(const j of [-1,1]){
-      box(ship,brass,.132,i*.048,j*.061,.043,.108,.016,.005).rotation.x=i*j*.488;
-      const pod=group(ship,.168,i*.089,j*.09);
-      box(pod,brass,0,0,0,.227,.036,.041,.014);
-      box(pod,brassEdge,.012,0,j*.021,.172,.012,.002);
-      box(pod,brassEdge,.108,0,0,.011,.024,.047,.005);
-      ball(pod,brass,-.109,0,0,.02,.016,.018);
-      for(let k=0;k<5;k++)box(pod,brass,.035+k*.012,0,j*.022,.004,.015,.002);
-      box(pod,brass,-.006,0,j*.022,.06,.003,.002);
+    // Dark engraved registry and paired markings curve around the bow.
+    const engraving=basic(0x69451c,texture(512,96,(c,w,h)=>{
+      c.font='bold 52px sans-serif';c.textAlign='center';c.fillStyle='#fff';
+      c.fillText('NCC-2893',w/2,68);
+    }),{alphaTest:.42,side:T.DoubleSide});
+    studio.patch(disc,engraving,36,2,(u,v)=>{
+      const a=(u-.5)*.674,r=.144-.017*v;
+      return [-r*Math.cos(a),.0273-r*.113,r*Math.sin(a)];
+    });
+    lathe(disc,burnished,0,.023,0,[[0,0],[.025,0],[.022,.005],[.014,.006],[.013,.009],[.009,.012],[0,.012]]);
+    const fuselage=group(ship,.069,0,0,0);
+    fuselage.rotation.z=-pi/2;
+    contour(fuselage,brass,[[-.113,0,0,0],[-.071,0,.026,.05],[.016,0,.031,.062],
+      [.076,0,.023,.046],[.09,0,.012,.031],[.091,0,0,0]],.59);
+    for(const i of [-1,1]){
+      const strut=group(ship,.071,i*.018,0);
+      if(i<0)strut.rotation.x=pi;
+      const shape=new T.Shape();
+      shape.moveTo(-.044,0);shape.lineTo(.048,-.003);shape.lineTo(.11,.065);
+      shape.lineTo(.067,.074);shape.lineTo(.013,.039);shape.closePath();
+      extrude(strut,satin,shape,.039,-.0195,.003);
+      const bed=group(strut,.147,.071,0);
+      box(bed,brass,0,0,0,.064,.014,.194,.006);
+      for(const j of [-1,1]){
+        const pod=group(bed,.013,0,j*.093);
+        const spindle=group(pod);
+        spindle.rotation.z=-pi/2;
+        contour(spindle,burnished,[[-.124,0,0,0],[-.119,0,.011,.014],[-.105,0,.014,.017],
+          [.043,0,.013,.016],[.096,0,.011,.014],[.115,0,.007,.012],[.116,0,0,0]],.52);
+        box(pod,brassEdge,.001,0,j*.016,.185,.008,.002,.0007);
+        box(pod,brass,.009,0,j*.017,.151,.002,.001);
+        for(let k=0;k<7;k++)box(pod,satin,.047+k*.007,0,j*.0158,.002,.016,.002);
+        box(pod,brassEdge,.115,0,0,.005,.016,.024,.002);
+        ball(pod,brass,-.113,0,0,.015,.012,.014);
+      }
     }
   }
 
@@ -529,5 +610,63 @@ export function makeDecor(studio){
     const light=new T.PointLight(0xccfaff,.19,.71,1.45);
     light.position.set(.017,.267,.209);tank.add(light);
   }
-  return {sky,terminal,model,aquarium,lounge,shelf,chair};
+  // A compact pair of wall-mounted fixtures on the far side of the
+  // privacy screen. The deck drawing supplies their footprint only.
+  function washstand(g){
+    const enamel=mat(0xf0e3ce,.27),clay=mat(0xb19372,.42);
+    const basin=group(g,-.272),wc=group(g,.257);
+    studio.shadow(basin,0,.005,.158,.65,.659,.75,true);
+    studio.shadow(wc,0,.004,.312,.718,.918,.93);
+    box(basin,m.dark,0,.078,.114,.431,.151,.225,.028);
+    // Leave the space under the counter hollow for the recessed bowl.
+    box(basin,clay,0,.411,.205,.494,.628,.41,.039);
+    box(basin,clay,0,.762,.41,.494,.115,.02,.009);
+    for(const sign of [-1,1])box(basin,clay,sign*.235,.759,.204,.024,.122,.404,.01);
+    for(const y of [.269,.569,.753]){
+      const z=y>.72?.42:.41;
+      box(basin,m.groove,0,y,z,.393,.006,.004);
+      box(basin,m.bronze,.113,y-.035,z+.004,.084,.018,.012,.006);
+    }
+    const slab=rounded(0,-.221,.537,.442,.076);
+    const hole=new T.Path();
+    hole.absellipse(0,-.246,.184,.144,0,tau);
+    slab.holes.push(hole);
+    const top=extrude(basin,enamel,slab,.042,0,.006);
+    top.rotation.x=-pi/2;top.position.y=.818;
+    lathe(basin,enamel,0,.86,.246,[[0,-.125],[.034,-.125],[.092,-.117],
+      [.128,-.096],[.156,-.057],[.17,-.007],[.175,.004],[.184,.008],
+      [.19,.004],[.194,-.012],[.184,-.066],[.126,-.125],[0,-.14]].reverse()).scale.z=.783;
+    cylinder(basin,m.steel,0,.737,.246,.023,.005);
+    tube(basin,m.steel,.015,[[0,.862,.049],[0,.981,.049],[0,1.021,.067],
+      [0,1.033,.105],[0,1.033,.194],[0,1.006,.212]]);
+    for(const sign of [-1,1]){
+      cylinder(basin,m.bronze,sign*.098,.873,.052,.031,.026);
+      cylinder(basin,m.steel,sign*.098,.889,.052,.024,.009);
+    }
+    const silver=mat(0xada197,.22,texture(64,256,(c,w,h)=>{
+      gradient(c,w,h,[[0,'#8e7a6d'],[.21,'#ceccc5'],[.45,'#dfdbcb'],[.84,'#8c8880'],[1,'#b9b2a0']]);
+    }),{metalness:.26});
+    box(basin,m.bronze,0,1.434,.021,.497,.723,.05,.025);
+    box(basin,m.seal,0,1.434,.048,.465,.694,.016,.008);
+    box(basin,silver,0,1.434,.057,.45,.68,.008,.004);
+    box(basin,m.trim,0,1.829,.059,.494,.061,.122,.023);
+    box(basin,m.lamp,0,1.814,.114,.433,.021,.023,.01);
+    glow(basin,0,1.8,.128,.735,.208,.34,0xffedcb);
+
+    box(wc,clay,0,.444,.064,.509,.876,.128,.046);
+    box(wc,m.dark,0,.369,.119,.445,.441,.044,.022);
+    box(wc,enamel,0,.316,.218,.355,.24,.312,.081);
+    const bowl=group(wc,0,0,.364);
+    bowl.scale.x=.79;
+    lathe(bowl,enamel,0,0,0,[[0,.136],[.063,.136],[.105,.142],[.144,.159],
+      [.184,.19],[.22,.236],[.243,.286],[.262,.351],[.269,.408],[.266,.426],[.248,.431],[0,.431]]);
+    cylinder(bowl,m.groove,0,.437,0,.252,.014);
+    lathe(bowl,enamel,0,0,0,[[0,.443],[.252,.443],[.267,.448],[.272,.459],
+      [.267,.47],[.253,.476],[.175,.48],[0,.482]]);
+    for(const sign of [-1,1])box(wc,m.steel,sign*.087,.445,.136,.049,.032,.052,.012);
+    box(wc,m.bronze,0,.757,.135,.264,.096,.024,.011);
+    box(wc,m.black,0,.757,.148,.241,.077,.009,.004);
+    for(const sign of [-1,1])box(wc,sign<0?m.strip:m.trim,sign*.053,.757,.154,.091,.028,.006,.003);
+  }
+  return {sky,terminal,model,aquarium,lounge,shelf,chair,washstand};
 }

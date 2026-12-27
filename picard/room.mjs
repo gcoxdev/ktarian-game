@@ -1,19 +1,38 @@
+import { makeBridge } from './bridge.mjs';
+import { onBridge, toOffice, bridgeOrigin, bridgeYaw } from './bridge-plan.mjs';
 import { makeSceneStudio } from '../scene-lab/studio.mjs';
 import { makeRisaHeadset } from '../risa/headset.mjs';
-import { wallByName,seat,headsetRest,credenza } from './plan.mjs';
+import { wallByName,seat,headsetRest,credenza,privacyOpening } from './plan.mjs';
 import { buildOfficeShell } from './shell.mjs';
 import { makeDecor } from './decor.mjs';
 
 export function makeReadyRoom(T){
   // Soft falloff near the floor and ceiling. Add a grazing reflection of
   // the overhead ribbon to metals and a slight nap to the upholstery.
+  const stripLevel={value:1};
   function finish(shader){
+    shader.uniforms.stripLevel=stripLevel;
     shader.vertexShader='varying vec3 roomPoint;\n'+shader.vertexShader.replace('#include <project_vertex>',
       '#include <project_vertex>\nroomPoint=(modelMatrix*vec4(transformed,1.)).xyz;');
-    shader.fragmentShader='varying vec3 roomPoint;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+    shader.fragmentShader='uniform float stripLevel; varying vec3 roomPoint;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
       float y=roomPoint.y;
       float rim=1.-max(dot(normalize(vViewPosition),normal),0.);
       outgoingLight*=.68+.32*smoothstep(0.,.52,min(abs(y),abs(2.927-y)));
+      if(roomPoint.z < -3.31 || roomPoint.x>3.4){
+        vec2 local=roomPoint.xz-vec2(${bridgeOrigin[0]},${bridgeOrigin[2]});
+        float port=abs(dot(local,vec2(${Math.cos(bridgeYaw)},${-Math.sin(bridgeYaw)})));
+        float aft=dot(local,vec2(${Math.sin(bridgeYaw)},${Math.cos(bridgeYaw)}));
+        float edgeLight=smoothstep(3.4,4.15,port);
+        outgoingLight*=.87+.22*smoothstep(.18,1.26,y);
+        outgoingLight+=stripLevel*diffuse*vec3(.27,.32,.41)*edgeLight*exp(-5.*abs(y-2.43));
+        // Local spill from the warm cove at the top of the science bank.
+        float cove=smoothstep(9.92,10.25,aft)*(1.-smoothstep(2.23,2.72,port));
+        outgoingLight+=stripLevel*diffuse*vec3(.92,.82,.56)*cove*exp(-9.*abs(y-2.691));
+        float landing=smoothstep(8.2,9.1,aft)*smoothstep(2.94,3.64,port);
+        outgoingLight+=stripLevel*diffuse*vec3(.43,.38,.29)*landing*exp(-1.21*abs(y-2.68));
+        // Contact shadow underneath the counter and at the deck edge.
+        outgoingLight*=1.-cove*(.43*exp(-15.*abs(y-1.249))+.36*exp(-10.*abs(y-.445)));
+      }
       if(roughness>.85)outgoingLight+=.065*sqrt(diffuse)*rim*rim;
       if(roughness<.57){
         vec3 r=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
@@ -62,7 +81,8 @@ export function makeReadyRoom(T){
   const fabric=textile(0xeabd96),oat=textile(0xf0dfc4),piping=textile(0xd7c7b9);
   const strip=basic(0xe2f6ff),black=mat(0x1a1720,.44);
   const materials={rose,trim,black,strip,panelMap,walnut,fabric};
-  const doors=buildOfficeShell(s,decor,materials,ceiling);
+  const connector=group(scene);
+  const doors=buildOfficeShell(s,decor,materials,ceiling,connector);
   const dock=({x,z,yaw})=>group(furniture,x,0,z,yaw);
   decor.aquarium(dock(wallByName.tank));
   decor.model(dock(wallByName.model),.13,.345);
@@ -121,6 +141,7 @@ export function makeReadyRoom(T){
   const deskArea=new T.Box3(s.v(x1,.75,z1),s.v(x2,.76,z2));
   const frustum=new T.Frustum(),clip=new T.Matrix4();
   function reflect(renderer,camera,enabled,allDirections=false){
+    if(!office.visible)return;
     const {x,y,z}=camera.position,near=y-surface.position.y;
     surface.material=enabled&&near>=.01?glass:matte;
     if(!enabled||near<.01)return;
@@ -197,10 +218,35 @@ export function makeReadyRoom(T){
     lens.lerp(s.v(31.5,0,0),.068);
     return headset.localToWorld(lens).project(camera).toArray();
   }
+  // The two spaces share a doorway, the camera and the renderer. Cull the
+  // unoccupied room behind closed doors, including the desk reflection pass.
+  const office=group(scene);
+  for(const child of [...scene.children]){
+    if(child!==office&&child!==connector&&!child.isLight)office.add(child);
+  }
+  const bridge=makeBridge(s,walnut.clone());
+  const fill=lamps.length;
+  lamp(...toOffice(0,2.72,2.56),0xfff6e2,5.36);
+  lamp(...toOffice(0,3.2,6.85),0xfff6e8,8.8);
+  lamp(...toOffice(.24,2.91,9.48),0xfff3d9,4.05);
+  for(const sign of [-1,1])lamp(...toOffice(3.83*sign,2.16,2.363),0xfff4dc,1.27);
+  function prepare([x,,z],plan,opening){
+    const aboard=onBridge(x,z);
+    const showOffice=plan||!aboard||opening>0;
+    const updateShadows=showOffice&&!office.visible;
+    office.visible=showOffice;
+    bridge.root.visible=plan||aboard||opening>0;
+    ceiling.visible=bridge.ceiling.visible=!plan;
+    lamps.forEach(({bulb},i)=>bulb.visible=i<fill?office.visible:bridge.root.visible);
+    doors(opening,plan?1:privacyOpening(x,z));
+    return updateShadows;
+  }
   function lighting(intensity,accent){
+    stripLevel.value=accent;
+    bridge.lighting(accent);
     ambient.intensity=1.22*intensity;key.intensity=1.16*intensity;
     for(const {bulb,strength} of lamps)bulb.intensity=strength*intensity;
     strip.color.set(0xe3f6ff).multiplyScalar(accent);
   }
-  return {scene,ceiling,reflect,lighting,pickup,lensPosition,doors};
+  return {scene,prepare,reflect,lighting,pickup,lensPosition};
 }

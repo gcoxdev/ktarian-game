@@ -1,11 +1,13 @@
-import { perimeter,offsetPath,runs,walls,wallByName,bridgeX } from './plan.mjs';
+import { deckLabel } from './displays.mjs';
+import { readyDoor } from './bridge-plan.mjs';
+import { alcovePath,perimeter,offsetPath,runs,walls,wallByName,bridgeX,washroom } from './plan.mjs';
 
 // The perimeter starts at the sofa. Each strip follows the same rounded
 // turns as the floor, including the reverse bend beside the display stand.
-export function buildOfficeShell(s,decor,materials,ceiling){
+export function buildOfficeShell(s,decor,materials,ceiling,connector){
   const {T,scene,pi,group,mesh,box,mat,basic,rounded,extrude,plane,glow,batch,palette:m}=s;
   const {rose,trim,black,strip,panelMap}=materials;
-  const shell=group(scene),passages=group(ceiling),leaves=[];
+  const shell=group(scene),passages=group(ceiling),leaves=[],privacy=[];
   const gold=mat(0xdab775,.39),edge=mat(0x97764a,.46);
   const copper=mat(0x844b33,.37),upper=mat(0x592d30,.84);
   const cream=basic(0xffdfb6),warm=basic(0xfff8e2),blue=basic(0x88bfff);
@@ -59,72 +61,151 @@ export function buildOfficeShell(s,decor,materials,ceiling){
   // Chamfered brass fittings on the ribbed jambs. The window closes the
   // profile along the bottom, while both doorways continue to floor level.
   function surround(g,width,h,window=false){
-    const half=width/2,b=window?.073:0;
-    const outline=rounded(0,(h+.073-b)/2,width+.146,h+.073+b,.078);
-    outline.holes.push(rounded(0,h/2,width,h,.071));
-    extrude(g,gold,outline,.032,-.008,.003);
+    const half=width/2;
+    const outline=new T.Shape();
+    if(window){
+      rounded(0,h/2,width+.146,h+.146,.078,outline);
+      outline.holes.push(rounded(0,h/2,width,h,.071));
+    }else{
+      const w=half+.073,a=half-.009,top=h-.009;
+      outline.moveTo(-w,0);outline.lineTo(-w,h-.064);
+      outline.quadraticCurveTo(-w,h+.073,-half+.065,h+.073);
+      outline.lineTo(half-.065,h+.073);outline.quadraticCurveTo(w,h+.073,w,h-.064);
+      outline.lineTo(w,0);outline.lineTo(a,0);outline.lineTo(a,top-.071);
+      outline.quadraticCurveTo(a,top,a-.071,top);outline.lineTo(-a+.071,top);
+      outline.quadraticCurveTo(-a,top,-a,top-.071);outline.lineTo(-a,0);outline.closePath();
+    }
+    extrude(g,gold,outline,.029,-.008,.002);
     const y0=window?0:-.08;
     for(const j of [-1,1]){
       const x=j*(half+.035);
-      for(let y=y0+.096;y<h-.032;y+=.043)box(g,edge,x,y,.025,.066,.0037,.002);
+      for(let y=y0+.096;y<h-.032;y+=.043)box(g,edge,x,y,.025,.057,.0037,.003);
       box(g,edge,j*(half+.069),h/2,.026,.007,h-.061,.009);
       for(const y of [.22*h,.716*h]){
-        const face=group(g,x,y,.028);
+        const face=group(g,x,y,.031);
         box(face,gold,0,0,0,.074,.111,.012,.004);
         for(const k of [-1,1])box(face,edge,0,k*.02,.008,.071,.006,.004).rotation.z=k*j*.48;
       }
       for(const y of (window?[0,h]:[h])){
-        box(g,gold,x,y+(y?.02:-.02),.031,.082,.073,.017,.009).rotation.z=pi/4;
-        box(g,edge,x,y+(y?.02:-.02),.043,.05,.05,.004).rotation.z=pi/4;
+        box(g,gold,x,y+(y?.02:-.02),.035,.082,.073,.017,.009).rotation.z=pi/4;
+        box(g,edge,x,y+(y?.02:-.02),.047,.05,.05,.004).rotation.z=pi/4;
       }
       if(!window)box(g,gold,j*(half+.028),.035,.007,.094,.07,.069,.008);
     }
     for(const y of (window?[-.036,h+.036]:[h+.036]))
-      for(let x=-half+.034;x<half;x+=.041)box(g,edge,x,y,.026,.0035,.064,.002);
+      for(let x=-half+.034;x<half;x+=.041)box(g,edge,x,y,.025,.0035,.061,.003);
+  }
+
+  function privacyScreen(g,h,lining){
+    const gate=group(g,washroom.door,0,washroom.centre,-pi/2);
+    const half=washroom.width/2,side=.557-half,clear=h-.081;
+    const lintel=group(gate);
+    box(lintel,lining,0,h-.041,0,1.114,.082,.13);
+    box(lintel,edge,0,clear-.006,0,washroom.width,.012,.119);
+    passages.attach(lintel);
+    for(const sign of [-1,1]){
+      const x=sign*(half+side/2);
+      box(gate,lining,x,clear/2,0,side,clear,.13,.008);
+      box(gate,edge,sign*(half+.012),clear/2,0,.022,clear,.138,.006);
+      // Three narrow leaves stack in each jamb without protruding
+      // through the thin wall beside the aquarium.
+      const width=half/3;
+      for(let i=0;i<3;i++){
+        const leaf=group(gate);
+        box(leaf,lining,0,clear/2,0,width,clear-.007,.027,.002);
+        if(!i)box(leaf,m.bronze,-sign*(width/2-.004),clear/2,0,.009,clear-.008,.031,.002);
+        for(const part of leaf.children)part.userData.keep=true;
+        privacy.push({leaf,closed:sign*(i+.5)*width,open:x,track:(i-1)*.028});
+      }
+    }
+    box(gate,m.bronze,0,.003,0,washroom.width,.006,.099,.003);
+    decor.washstand(group(g,washroom.back,0,washroom.centre,-pi/2));
+    const light=new T.PointLight(0xfff5e3,1.02,1.79,1.6);
+    light.position.set(1.407,1.828,washroom.centre);g.add(light);
+  }
+
+  function replicatorBay(g,h){
+    const lining=mat(0xb59866,.76,panelMap);
+    const [l,r]=[alcovePath[0][0],alcovePath[2][0]];
+    const depth=-alcovePath[1][1],entry=-alcovePath[3][1];
+    slab(g,m.carpet,alcovePath,-.052,.052);
+    const lid=group(g);
+    slab(lid,lining,alcovePath,h,.04);
+    box(lid,m.trim,1.434,h-.014,washroom.centre,.317,.028,.837,.014);
+    box(lid,m.lamp,1.434,h-.029,washroom.centre,.277,.012,.789,.006);
+    passages.attach(lid);
+    box(g,lining,(l+r)/2,h/2,-depth-.04,r-l+.16,h,.08);
+    box(g,lining,r+.04,h/2,-(depth+entry)/2,.08,h,depth-entry);
+    box(g,lining,(r-l)/2,h/2,-entry+.04,r+l,h,.08);
+    box(g,lining,-l+.04,h/2,-entry/2,.08,h,entry);
+    box(g,m.groove,.426,h/2,-depth+.002,.005,h,.004);
+    privacyScreen(g,h,lining);
+    // Two staggered lights on the far wall, offset from the side recess.
+    for(const sign of [-1,1]){
+      const x=sign*.107,tall=sign<0?1.421:1.093;
+      box(g,m.bronze,x,1.18,-depth+.047,.094,tall,.096,.008);
+      box(g,m.lamp,x,1.206,-depth+.103,.072,tall-.372,.02,.007);
+      box(g,m.trim,x,1.18+tall/2-.031,-depth+.101,.075,.061,.013,.006).rotation.x=-.31;
+      glow(g,x,1.19,-depth+.122,.335,tall+.186,.35,0xffebaa);
+    }
+    // A real opening through the side wall. The serving shelf extends a
+    // little into the room while the illuminated cavity lies behind it.
+    const unit=group(g,l,1.185,-.677,pi/2);
+    const surround=rounded(0,h/2-1.185,depth,h,.003);
+    surround.holes.push(rounded(0,0,.756,.659,.067));
+    extrude(unit,lining,surround,.074,-.074);
+    const rim=rounded(0,0,.806,.709,.078);
+    rim.holes.push(rounded(0,0,.707,.605,.058));
+    extrude(unit,m.bronze,rim,.063,-.041,.007);
+    const throat=rounded(0,0,.763,.672,.065);
+    throat.holes.push(rounded(0,0,.698,.589,.056));
+    extrude(unit,black,throat,.289,-.28,.004);
+    box(unit,black,0,0,-.285,.76,.65,.022,.009);
+    box(unit,m.pewter,0,-.295,-.068,.72,.034,.398,.015);
+    box(unit,m.black,0,-.274,-.065,.618,.011,.331,.005);
+    box(unit,warm,0,.28,-.113,.529,.014,.087,.006);
+    glow(unit,0,.261,-.086,.699,.168,.39,0xffe0a3);
+    box(unit,black,0,.195,-.257,.562,.094,.033,.013);
+    for(let i=0;i<9;i++)box(unit,i%3?cream:blue,(i-4)*.056,.195,-.238,.043,.022,.005,.002);
+    const light=new T.PointLight(0xffde96,1.47,2.36,1.5);
+    light.position.set(.055,1.62,-.801);g.add(light);
   }
 
   function doorway(root,center,bridge){
-    const g=group(root,center,0,0),width=bridge?.974:.956,h=2.107;
-    const hall=group(g);
-    const lining=mat(0xb08251,.79,panelMap);
-    box(hall,lining,0,h/2,-1.196,width+.13,h+.04,.065);
-    box(hall,m.carpet,0,-.025,-.604,width+.18,.051,1.21);
-    box(hall,lining,0,h+.022,-.57,width,.057,1.18);
-    for(const sign of [-1,1]){
-      box(hall,lining,sign*(width/2+.048),h/2,-.591,.096,h,1.189);
-      const x=sign*.096;
-      const tall=sign<0?1.47:1.11;
-      box(hall,m.bronze,x,1.254,-1.093,.095,tall,.146,.008);
-      box(hall,m.lamp,x,1.254,-1.012,.071,tall-.324,.028,.006);
-      glow(hall,x,1.25,-.983,.388,tall+.35,.43,0xffda82);
-      if(bridge){
-        const widthLeaf=width/2,leaf=group(g,sign*width/4,0,-.114);
-        leaves.push({leaf,width,sign});
-        box(leaf,mat(0x827763,.53,panelMap),0,h/2,0,widthLeaf-.005,h,.068,.011);
-        box(leaf,trim,-sign*(widthLeaf/2-.011),h/2,.034,.014,h,.007);
-      }
-    }
-    if(bridge){
-      const hood=group(ceiling,bridgeX,0,wallByName.bridge.z);
-      box(hood,upper,0,2.31,.104,1.291,.251,.24,.051);
-      for(const [y,material] of [[2.225,warm],[2.386,strip]])
-        box(hood,material,0,y,.131,1.292,.036,.214,.017);
-      box(hood,copper,0,2.304,.128,1.296,.103,.223,.038);
-      box(hood,trim,0,2.157,.074,1.235,.072,.197,.019);
-    }else{
-      box(hall,black,-width/2,.986,-.382,.037,.541,.316,.017);
-      const light=new T.PointLight(0xffde96,1.37,2.16,1.5);
-      light.position.set(.055,1.62,-.704);hall.add(light);
-    }
-    passages.attach(hall);
+    const g=group(root,center,0,0),width=bridge?readyDoor.width:.956,h=readyDoor.height;
+    // The jambs, door leaves and threshold remain visible from both rooms.
+    // Keep the leaves out of the static shell batch, including their trim.
     surround(g,width,h);
+    if(!bridge){
+      replicatorBay(g,h);
+      return [center-width/2,center+width/2,h];
+    }
+    const hall=group(connector,bridgeX,0,wallByName.bridge.z),depth=readyDoor.depth;
+    const lining=mat(0xb08251,.79,panelMap);
+    box(hall,m.carpet,0,-.025,-depth/2,width+.18,.05,depth+.001);
+    box(ceiling,lining,bridgeX,h+.024,wallByName.bridge.z-depth/2,width,.049,depth+.026);
+    for(const sign of [-1,1]){
+      box(hall,lining,sign*(width/2+.048),h/2,-depth/2,.096,h,depth+.005);
+      const widthLeaf=width/2,leaf=group(hall,sign*width/4,0,-depth/2);
+      leaves.push({leaf,width,sign});
+      box(leaf,mat(0x978771,.53,panelMap),0,h/2,0,widthLeaf-.005,h,.068,.011);
+      box(leaf,trim,-sign*(widthLeaf/2-.011),h/2,.034,.014,h,.007);
+      box(leaf,trim,-sign*(widthLeaf/2-.01),h/2,-.034,.017,h,.005);
+      deckLabel(s,leaf,-sign,'READY ROOM',-sign*width/4,1.608,-.038,true);
+    }
+    const hood=group(ceiling,bridgeX,0,wallByName.bridge.z);
+    box(hood,upper,0,2.31,.104,1.291,.251,.24,.051);
+    for(const [y,material] of [[2.225,warm],[2.386,strip]])
+      box(hood,material,0,y,.131,1.292,.036,.214,.017);
+    box(hood,copper,0,2.304,.128,1.296,.103,.223,.038);
+    box(hood,trim,0,2.157,.074,1.235,.072,.197,.019);
     return [center-width/2,center+width/2,h];
   }
   function windowBay(root){
     const c=.206,w=.594,low=.282,high=2.103;
     const port=group(root,c,low,0);
     surround(port,w,high-low,true);
-    const sky=mesh(ceiling,new T.SphereGeometry(14,64,32),basic(0xfffaff,decor.sky(),{side:T.BackSide}));
+    const sky=mesh(ceiling,new T.SphereGeometry(26,64,32),basic(0xfffaff,decor.sky(),{side:T.BackSide}));
     sky.material.map.repeat.set(6,3);
     for(let i=0;i<10;i++){
       const dx=w+.038-.014*i,dy=high-low+.035-.014*i;
@@ -153,7 +234,9 @@ export function buildOfficeShell(s,decor,materials,ceiling){
     if(name==='port')opening=windowBay(side);
     if(opening){
       const [l,r,h,bottom]=opening;
-      panel(-half,l);panel(r,half);panel(l,r,h);
+      // Keep the wall backing clear of the inset jamb and header faces.
+      const gap=bottom?0:.014;
+      panel(-half,l-gap);panel(r+gap,half);panel(l-gap,r+gap,h+gap);
       if(bottom)panel(l,r,0,bottom);
     }else panel(-half,half);
     const first=runs[i]+1,last=runs[i+1]??perimeter.length;
@@ -171,7 +254,11 @@ export function buildOfficeShell(s,decor,materials,ceiling){
       box(group(ceiling,x,0,z,yaw),trim,-half+w*k/Math.ceil(w/1.36),2.55,.058,.013,.735,.031,.003);
   });
   batch(shell);
-  return value=>{
+  return (value,open)=>{
     for(const {leaf,width,sign} of leaves)leaf.position.x=sign*width*(.25+value*.5);
+    for(const panel of privacy){
+      panel.leaf.position.z=panel.track*Math.min(1,open*8);
+      panel.leaf.position.x=panel.closed+(panel.open-panel.closed)*Math.max(0,(open*8-1)/7);
+    }
   };
 }
