@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { Script } from 'node:vm';
 import { buildPicardLab } from '../scripts/embed-picard.mjs';
-import { panoramaRay, surveys } from '../picard/panorama.mjs';
-import { bridgeX, chapters, confine, credenza, duration, headsetRest, pickupPose, seat, views, walls, officeFloor, wallByName, statueTableOutline, inAlcove, privacyOpening, washroom } from '../picard/plan.mjs';
+import { panoramaRay, surveys } from '../scene-lab/src/picard/panorama.mjs';
+import { bridgeX, chapters, confine, credenza, duration, headsetRest, pickupPose, seat, views, walls, officeFloor, wallByName, statueTableOutline, inAlcove, privacyOpening, washroom } from '../scene-lab/src/picard/plan.mjs';
 
 test('the ready room, local headset and controls ship in one up-to-date offline file',async()=>{
   const file=await readFile(new URL('../scene-lab/picard-lab.html',import.meta.url),'utf8');

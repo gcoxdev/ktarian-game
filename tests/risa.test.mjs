@@ -2,10 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { buildRisaLab } from '../scripts/embed-risa.mjs';
-import { roomPlan, roomViews, roomXLimit, readRoomLayout, headsetPose } from '../risa/settings.mjs';
-import { chapters, headsetStart, openingPose } from '../risa/opening.mjs';
-import { tileFloor } from '../risa/materials.mjs';
-import { openingVeilZ, pillarFrameProfile } from '../risa/room.mjs';
+import { roomPlan, roomViews, roomXLimit, readRoomLayout, headsetPose } from '../scene-lab/src/risa/settings.mjs';
+import { chapters, headsetStart, openingPose } from '../scene-lab/src/risa/opening.mjs';
+import { tileFloor } from '../scene-lab/src/risa/materials.mjs';
+import { openingVeilZ, pillarFrameProfile } from '../scene-lab/src/risa/room.mjs';
 
 test('game and lab share the offline Risa opening, and only the lab embeds a game layer', async () => {
   const lab = await readFile(new URL('../scene-lab/risa-lab.html', import.meta.url), 'utf8');

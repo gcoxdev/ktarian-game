@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { geometryStudio } from './scene-studio.mjs';
-import { makeBridge } from '../picard/bridge.mjs';
-import { bridgeX, officeFloor, wallByName } from '../picard/plan.mjs';
-import { panoramaRay } from '../picard/panorama.mjs';
+import { makeBridge } from '../scene-lab/src/picard/bridge.mjs';
+import { bridgeX, officeFloor, wallByName } from '../scene-lab/src/picard/plan.mjs';
+import { panoramaRay } from '../scene-lab/src/picard/panorama.mjs';
 import { readyDoor, toOffice, toBridge, bridgeViews, bridgeSurveys, threshold, connectedPoint,
   bridgeFloor, ramp, aftRise, crossingTime, crossingPose, bridgeBearing, onBridge, onDeck,
   forwardPort, rail, rampStart, railStart, wellFloor, wellWidth, aftSection, aftDepth, aftJoints, aftRoles, officerPose, wingPose, wingDepth, commandY, commandZ, aftArc, aftJamb,
-  bulwark, readyLobby, escapeLobby, conferenceLobby, liftLobby, leafInset, viewerWidth, viewerDepth } from '../picard/bridge-plan.mjs';
+  bulwark, readyLobby, escapeLobby, conferenceLobby, liftLobby, leafInset, viewerWidth, viewerDepth } from '../scene-lab/src/picard/bridge-plan.mjs';
 
 test('the shared doorway meets both floors and prevents walking through closed panels',()=>{
   const z=wallByName.bridge.z;

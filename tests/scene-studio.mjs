@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { Script } from 'node:vm';
-import { makeSceneStudio } from '../scene-lab/studio.mjs';
+import { makeSceneStudio } from '../scene-lab/src/studio.mjs';
 
 export async function geometryStudio(){
   // Build the real meshes before batching. Texture pixels have no bearing

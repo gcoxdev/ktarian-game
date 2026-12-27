@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { liftHallView, liftPose, liftSize } from '../turbolift/turbolift.mjs';
+import { liftHallView, liftPose, liftSize } from '../scene-lab/src/turbolift/turbolift.mjs';
 
 test('the hallway turn has room on both sides and keeps the door in frame', () => {
   const { corridorWidth, corridorZ, doorHeight, doorHalfWidth } = liftSize;

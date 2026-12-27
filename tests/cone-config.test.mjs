@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { coneParameterRules, motionLimits, validateConeConfig } from '../cones/cone-config.mjs';
+import { coneParameterRules, motionLimits, validateConeConfig } from '../scene-lab/src/cones/cone-config.mjs';
 
-const config = JSON.parse(await readFile(new URL('../cones/cone-types.json', import.meta.url)));
-const schema = JSON.parse(await readFile(new URL('../cones/cone-types.schema.json', import.meta.url)));
+const config = JSON.parse(await readFile(new URL('../scene-lab/src/cones/cone-types.json', import.meta.url)));
+const schema = JSON.parse(await readFile(new URL('../scene-lab/src/cones/cone-types.schema.json', import.meta.url)));
 const first = config.coneTypes[0];
 
 test('all authored cone profiles validate with expected units', () => {

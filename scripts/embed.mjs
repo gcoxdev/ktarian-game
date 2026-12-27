@@ -2,9 +2,10 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { validateConeConfig } from '../cones/cone-config.mjs';
+import { validateConeConfig } from '../scene-lab/src/cones/cone-config.mjs';
+import { readSceneSource } from './scene-lab.mjs';
 
-const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
+const base64 = file => readFileSync(new URL('../' + file, import.meta.url)).toString('base64');
 export const risaModules = ['settings.mjs','opening.mjs','materials.mjs','terrace.mjs','room.mjs','headset.mjs','views.mjs'];
 
 function replaceSection(text, start, end, contents) {
@@ -15,13 +16,14 @@ function replaceSection(text, start, end, contents) {
 }
 
 export function embedSources(html) {
-  const config = JSON.parse(read('cones/cone-types.json'));
+  html = embedIcons(html);
+  const config = JSON.parse(readSceneSource('cones/cone-types.json'));
   const { errors } = validateConeConfig(config);
   if (errors.length) throw new Error(errors.join('\n'));
   html = replaceSection(html, '<script id="cone-config" type="application/json">', '  </script>',
     JSON.stringify(config, null, 2).replaceAll('<', '\\u003c'));
-  html = replaceSection(html, '/* BEGIN walkthrough styles */','    /* END walkthrough styles */',read('story/review.css').trimEnd());
-  html = replaceSection(html, '<!-- BEGIN walkthrough controls -->','  <!-- END walkthrough controls -->',read('story/review.html').trimEnd());
+  html = replaceSection(html, '/* BEGIN walkthrough styles */','    /* END walkthrough styles */',readSceneSource('story/review.css').trimEnd());
+  html = replaceSection(html, '<!-- BEGIN walkthrough controls -->','  <!-- END walkthrough controls -->',readSceneSource('story/review.html').trimEnd());
 
   // Combine our small ES modules into the inline module. Local browser imports
   // would trigger CORS restrictions on file URLs. Keep their exports testable.
@@ -40,7 +42,7 @@ export function embedSources(html) {
 // Each lab has its own plan, palette and camera names. Keep those names
 // local when the three workspaces share a single renderer in the game.
 function storySources(){
-  const studio='../scene-lab/studio.mjs',headset='../risa/headset.mjs';
+  const studio='../studio.mjs',headset='../risa/headset.mjs';
   function scope(directory,files,names,shared=[]){
     const body=inlineModules(files,directory+'/',shared).replace(/^export /gm,'');
     const keys=names.split(',').map(name=>name.split(':')[0]).join(',');
@@ -58,12 +60,12 @@ function storySources(){
       '../crusher/studio.mjs','../crusher/plan.mjs','../crusher/interior.mjs','../crusher/furnishings.mjs',
       '../picard/plan.mjs','../picard/bridge-plan.mjs','../picard/room.mjs','../ten-forward/plan.mjs',
       '../ten-forward/room.mjs','../game-support.mjs']);
-  return [inlineModules(['studio.mjs'],'scene-lab/'),plan,ship,lounge,story].join('\n\n');
+  return [inlineModules(['studio.mjs']),plan,ship,lounge,story].join('\n\n');
 }
 
 export function inlineModules(modules, directory = '', shared = []) {
   return modules.map(file => {
-    const source = read(directory + file).replace(/^import .* from '(\.\.?\/.*)';\n/gm, (line, path) => {
+    const source = readSceneSource(directory + file).replace(/^import .* from '(\.\.?\/.*)';\n/gm, (line, path) => {
       const name = path.replace(/^\.\//, '');
       if (!modules.includes(name) && !shared.includes(name)) throw new Error('Unknown module ' + name);
       return '';
@@ -73,16 +75,19 @@ export function inlineModules(modules, directory = '', shared = []) {
   }).join('\n\n');
 }
 
-// Optional, only for refreshing the bundled libraries and fonts.
-async function embedAssets(html, directory) {
-  const root = resolve(directory, 'node_modules');
-  const asset = path => readFileSync(resolve(root, path));
-  const base64 = file => readFileSync(new URL('../' + file, import.meta.url)).toString('base64');
-  html = replaceSection(html, '<!-- BEGIN embedded icons -->', '  <!-- END embedded icons -->', [
+// Update project icons even when the vendored libraries stay unchanged.
+function embedIcons(html) {
+  return replaceSection(html, '<!-- BEGIN embedded icons -->', '  <!-- END embedded icons -->', [
     `  <link rel="icon" href="data:image/x-icon;base64,${base64('favicon.ico')}" sizes="16x16 32x32 48x48">`,
     `  <link rel="icon" href="data:image/svg+xml;base64,${base64('favicon.svg')}" type="image/svg+xml" sizes="any">`,
     `  <link rel="apple-touch-icon" href="data:image/png;base64,${base64('apple-touch-icon.png')}">`
   ].join('\n'));
+}
+
+// Optional, only for refreshing the bundled libraries and fonts.
+async function embedAssets(html, directory) {
+  const root = resolve(directory, 'node_modules');
+  const asset = path => readFileSync(resolve(root, path));
   const { build } = await import(pathToFileURL(resolve(root, 'esbuild/lib/main.js')));
   const three = await build({
     entryPoints: [resolve(root, 'three/build/three.module.js')],
@@ -97,7 +102,7 @@ async function embedAssets(html, directory) {
       fonts.push(`    @font-face { font-family: "${name}"; font-weight: ${weight}; src: url(data:font/woff2;base64,${data.toString('base64')}) format("woff2"); }`);
     }
   }
-  const label = base64('assets/Helvetica Ultra Compressed/Helvetica Ultra Compressed.otf');
+  const label = base64('scene-lab/assets/Helvetica Ultra Compressed/Helvetica Ultra Compressed.otf');
   fonts.push(`    @font-face { font-family: "Ktarian Turbolift Label"; src: url(data:font/otf;base64,${label}) format("opentype"); }`);
   html = replaceSection(html, '<!-- BEGIN embedded fonts -->', '  <!-- END embedded fonts -->',
     '  <style>\n' + fonts.join('\n') + '\n  </style>');
@@ -111,7 +116,8 @@ async function embedAssets(html, directory) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  let html = embedSources(read('index.html'));
+  const game = new URL('../index.html', import.meta.url);
+  let html = embedSources(readFileSync(game, 'utf8'));
   if (process.argv[2]) html = await embedAssets(html, process.argv[2]);
-  writeFileSync(new URL('../index.html', import.meta.url), html);
+  writeFileSync(game, html);
 }

@@ -3,15 +3,15 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { Script } from 'node:vm';
 import { buildTenForwardLab } from '../scripts/embed-ten-forward.mjs';
-import { panoramaRay } from '../picard/panorama.mjs';
+import { panoramaRay } from '../scene-lab/src/picard/panorama.mjs';
 import { geometryStudio } from './scene-studio.mjs';
-import { loungeLights } from '../ten-forward/room.mjs';
-import { furnishLounge } from '../ten-forward/seating.mjs';
-import { visitPose } from '../story/sequence.mjs';
-import { buildBar } from '../ten-forward/bar.mjs';
+import { loungeLights } from '../scene-lab/src/ten-forward/room.mjs';
+import { furnishLounge } from '../scene-lab/src/ten-forward/seating.mjs';
+import { visitPose } from '../scene-lab/src/story/sequence.mjs';
+import { buildBar } from '../scene-lab/src/ten-forward/bar.mjs';
 import { cameras, shots, beats, walkPose, windowSeat, walkDuration, deck, rise, confine,
   sill, stepEdge, benchWall, wallLength, bayWidth, outerBeamX, doorCanopy,
-  backdrop, barCanopy, barLightRow, trayWidth } from '../ten-forward/plan.mjs';
+  backdrop, barCanopy, barLightRow, trayWidth } from '../scene-lab/src/ten-forward/plan.mjs';
 
 test('Ten-Forward ships offline with a playable practice board and all local assets',async()=>{
   const file=await readFile(new URL('../scene-lab/ten-forward-lab.html',import.meta.url),'utf8');

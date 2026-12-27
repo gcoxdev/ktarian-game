@@ -123,6 +123,8 @@ async function checkGame(page, url) {
   await page.waitForFunction(() => !!window.game);
   await page.reload();
   await page.waitForFunction(() => !!window.game);
+  assert.equal(await page.locator('link[rel="manifest"]').count(), 0, 'the local copy needs no web manifest');
+  assert.equal(await page.isHidden('#installGame'), true, 'installation requires a hosted game');
   assert.equal(await page.locator('#startOverlay a[href*="preview=scenes"]').count(), 0);
   assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('ktarian-high-scores-v1'))),
     [{ level: 3, score: 179 }], 'score conversion must run just once');
@@ -165,7 +167,8 @@ async function checkGame(page, url) {
       }), [Number(code), Number(code), true, false, 3], 'play stays in the selected scene');
       await page.evaluate(() => game.finishExit());
     }
-    assert.equal(await page.isVisible('#startButton'), true);
+    // The title screen fades back in after leaving a scene.
+    await page.waitForSelector('#startOverlay:not([hidden]) #startButton');
   }
   await page.evaluate(() => game.step(9));
   await page.keyboard.press('Escape');

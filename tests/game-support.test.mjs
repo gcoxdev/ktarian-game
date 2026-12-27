@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createTimeline, disposeGameObject, seededRandom } from '../game-support.mjs';
+import { createTimeline, disposeGameObject, seededRandom } from '../scene-lab/src/game-support.mjs';
 
 test('pausing preserves delayed work and its remaining duration', () => {
   const clock = createTimeline();

@@ -5,8 +5,8 @@ import { embedSources } from '../scripts/embed.mjs';
 import {
   coneEntryPose, bendWeight, insertionEnd, spineSegments, updateSpine, spineOffset, wallFlowOffset,
   flaredRadius, bowOnEntry
-} from '../cones/cone-motion.mjs';
-import { sampleLabMotion, labDuration, labPhases } from '../cones/cone-lab.mjs';
+} from '../scene-lab/src/cones/cone-motion.mjs';
+import { sampleLabMotion, labDuration, labPhases } from '../scene-lab/src/cones/cone-lab.mjs';
 
 const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
 

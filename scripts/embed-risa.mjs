@@ -2,7 +2,7 @@
 // dependencies. The lab uses the same Risa assets and camera path as the game.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { sceneLabAssets, gameSource } from './scene-lab.mjs';
+import { readSceneSource, sceneLabAssets, gameSource } from './scene-lab.mjs';
 import { inlineModules, risaModules } from './embed.mjs';
 
 const file = name => new URL('../' + name, import.meta.url);
@@ -15,7 +15,7 @@ export function buildRisaLab() {
   const inserts = {
     ...assets, game: gameSource(bundled, assets), code: inlineModules(modules, 'risa/')
   };
-  return read('risa/lab.html').replace(/<!-- (styles|fonts|three|code|game) -->/g, (_,key) => inserts[key].trimEnd());
+  return readSceneSource('risa/lab.html').replace(/<!-- (styles|fonts|three|code|game) -->/g, (_,key) => inserts[key].trimEnd());
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
   writeFileSync(file('scene-lab/risa-lab.html'), buildRisaLab());

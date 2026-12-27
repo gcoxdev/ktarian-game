@@ -1,0 +1,17 @@
+{
+  "name": "Ktarian Game",
+  "short_name": "Ktarian Game",
+  "description": "Guide red discs into shifting violet cones above a floating playfield.",
+  "lang": "en",
+  "start_url": "../index.html",
+  "scope": "../",
+  "display": "standalone",
+  "theme_color": "#03030a",
+  "background_color": "#03030a",
+  "categories": ["games"],
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

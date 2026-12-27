@@ -7,7 +7,7 @@ import {
   deck, views, tourDuration, tourPose, placeCamera, walk, roomName,
   frontZ, hullYaw, hullZ, coveProfile, washroomPlan, innerZ, layoutFor, leftEnd, rightEnd,
   deskChair, seatedView, inboardProfile, cameraRules
-} from '../crusher/plan.mjs';
+} from '../scene-lab/src/crusher/plan.mjs';
 
 test('the portable quarters lab includes the latest sources and runs without a server', async () => {
   const lab=await readFile(new URL('../scene-lab/crusher-lab.html',import.meta.url),'utf8');
