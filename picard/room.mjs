@@ -35,6 +35,9 @@ export function makeReadyRoom(T){
         // Warm bounce from the diffuser on the inward roll of the vault.
         float roll=smoothstep(2.54,2.85,y)*(1.-smoothstep(2.9,3.,y));
         outgoingLight+=stripLevel*diffuse*vec3(.146,.112,.078)*roll;
+        // Spread the reflected strip light over the length of the beam.
+        float beam=smoothstep(2.97,3.05,y)*(1.-smoothstep(3.15,4.9,aft));
+        outgoingLight+=stripLevel*diffuse*vec3(.13,.121,.096)*beam;
         // Contact shadow underneath the counter and at the deck edge.
         outgoingLight*=1.-cove*(.43*exp(-15.*abs(aboveDeck-.804))+.36*exp(-10.*abs(aboveDeck)));
       }
@@ -231,7 +234,7 @@ export function makeReadyRoom(T){
   }
   const bridge=makeBridge(s,walnut.clone());
   const fill=lamps.length;
-  lamp(...toOffice(0,2.72,2.56),0xfff6e2,5.36);
+  lamp(...toOffice(0,3.52,2.32),0xfff6e2,8.1);
   lamp(...toOffice(0,3.2,6.85),0xfff6e8,8.8);
   lamp(...toOffice(.24,2.91,9.48),0xfff3d9,4.05);
   for(const sign of [-1,1])lamp(...toOffice(3.83*sign,2.16,2.363),0xfff4dc,1.27);

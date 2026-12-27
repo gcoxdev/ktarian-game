@@ -244,6 +244,11 @@ test('five equal monitor bays flare out to the two keypad pillars at the counter
   assert.equal(aftJoints.length,aftRoles.length+1);
   const back=aftJoints.map(j=>aftSection(j,0));
   const front=aftJoints.map(j=>aftSection(j,aftDepth));
+  // Measure along each joint, including the two angled end walls.
+  for(const [i,[x,z]] of back.entries()){
+    const depth=Math.hypot(front[i][0]-x,front[i][1]-z);
+    assert.ok(Math.abs(depth-.44)<.02);
+  }
   function span(points,i){
     const [x,z]=points[i],[a,b]=points[i+1];
     return Math.hypot(x-a,z-b);
@@ -289,14 +294,19 @@ test('the console and jump seat share the curve inside the tactical rail',()=>{
   }
 });
 
+// Geometry checks only read the meshes, so build the full unbatched
+// bridge once for the suite.
+let model;
 async function bridgeModel(){
+  if(model)return model;
   const s=await geometryStudio(),{T}=s;
-  const {root}=makeBridge({...s,batch:()=>{},texture:()=>new T.Texture()},s.palette.trim);
+  const {root,ceiling}=makeBridge({...s,batch:()=>{},texture:()=>new T.Texture()},s.palette.trim);
   root.updateMatrixWorld(true);
-  return {root,T};
+  model={root,ceiling,T};
+  return model;
 }
 
-test('the hood and keyboard frame each monitor, with inset glass at both ends',async()=>{
+test('the desks and hoods span the aft recess and both end displays are tall',async()=>{
   const {root,T}=await bridgeModel();
   const parts=name=>root.getObjectsByProperty('name','Aft '+name);
   const bounds=o=>new T.Box3().setFromBufferAttribute(o.geometry.attributes.position);
@@ -306,8 +316,10 @@ test('the hood and keyboard frame each monitor, with inset glass at both ends',a
     const monitor=bounds(display),hood=bounds(hoods[i]),keyboard=bounds(keys[i]),light=bounds(lights[i]);
     assert.ok(hood.min.y>monitor.max.y&&light.min.y>hood.max.y);
     assert.ok(keyboard.max.y<monitor.min.y);
-    assert.ok(hood.min.z<monitor.min.z-.44&&light.min.z<hood.min.z);
-    assert.ok(hoods[i].geometry.attributes.normal.getY(0)<-.72);
+    assert.ok(hood.min.z<monitor.min.z-.29&&light.min.z<hood.min.z);
+    assert.ok(Math.abs(monitor.min.z-light.min.z-aftDepth)<.07);
+    assert.ok(keyboard.min.z<monitor.min.z-.33);
+    assert.ok(hoods[i].geometry.attributes.normal.getY(0)<-.6);
     assert.ok(keys[i].geometry.attributes.normal.getY(0)>.8);
   }
   const returns=parts('return');
@@ -315,7 +327,8 @@ test('the hood and keyboard frame each monitor, with inset glass at both ends',a
   for(const pane of returns){
     const normal=pane.geometry.attributes.normal,box=bounds(pane);
     assert.ok(Math.sign(box.min.x)*normal.getX(0)<-.9&&normal.getZ(0)<0);
-    assert.ok(box.max.z-box.min.z>.53);
+    const width=Math.hypot(box.max.x-box.min.x,box.max.z-box.min.z);
+    assert.ok(width>.33&&box.max.y-box.min.y>1.6*width);
   }
 });
 
@@ -344,6 +357,113 @@ test('the cove sweeps from the wall lights up and inward to the diffuser on ever
     assert.ok(Math.hypot(position.getX(j)-x,position.getZ(j)-z)>.21);
   }
   assert.ok(aft&&port&&starboard);
+});
+
+test('the viewer sides open slightly and leave the ends of the cove visible from the flight deck',async()=>{
+  const {root,T}=await bridgeModel();
+  const reveal=root.getObjectByName('Viewer reveal').geometry;
+  const bounds=new T.Box3().setFromBufferAttribute(reveal.attributes.position);
+  const ends=root.getObjectsByProperty('name','Viewer cove return');
+  assert.equal(ends.length,2);
+  const eye=new T.Vector3(...toOffice(0,1.53,4.64));
+  for(const edge of [bounds.min.x,bounds.max.x]){
+    assert.ok(Math.abs(edge)>viewerWidth/2&&Math.abs(edge)<viewerWidth/2+.2);
+    const end=ends.find(o=>o.geometry.attributes.position.getX(0)*edge>0);
+    const {attributes,parameters}=end.geometry,stride=parameters.widthSegments+1;
+    // Sight the jamb and the underside of the arch just inside its front edge.
+    const at=i=>new T.Vector3().fromBufferAttribute(attributes.position,i);
+    for(const i of [1,Math.round(stride/2)]){
+      const point=at(i+stride).lerp(at(i),.14);
+      const direction=end.localToWorld(point).sub(eye).normalize();
+      const [hit]=new T.Raycaster(eye,direction).intersectObject(root,true);
+      assert.equal(hit.object.name,'Viewer cove return');
+    }
+  }
+});
+
+test('the viewer beam keeps its depth and has open recesses for the strip and grille',async()=>{
+  const {ceiling,T}=await bridgeModel();
+  const up=new T.Vector3(0,1,0);
+  function overhead(x,z){
+    const from=new T.Vector3(...toOffice(x,2.92,z));
+    return new T.Raycaster(from,up,0,1).intersectObject(ceiling,true);
+  }
+  for(const z of [1.08,1.85,2.92,3.4,3.84,4.65,5.04]){
+    const [beam,diffuser]=overhead(.506,z);
+    assert.equal(beam.object.name,'Spine underside');
+    assert.ok(Math.abs(diffuser.distance-beam.distance-.207)<.002);
+  }
+  const [nose]=overhead(0,1.035);
+  assert.ok(Math.abs(nose.point.y-3.031)<.01);
+  for(const z of [1.35,2.2,3.11]){
+    const [strip]=overhead(0,z);
+    assert.equal(strip.object.name,'Recessed strip');
+    assert.ok(strip.distance-overhead(.45,z)[0].distance>.13);
+  }
+  const slats=ceiling.getObjectsByProperty('name','Grille slat');
+  assert.ok(slats.length>20);
+  for(const part of slats){
+    const z=part.position.z,[slat]=overhead(0,z);
+    assert.equal(slat.object.name,'Grille slat');
+    assert.ok(slat.distance-overhead(.51,z)[0].distance>.085);
+  }
+  const widths=slats.map(o=>o.geometry.parameters.width);
+  assert.ok(widths[0]<.75*widths.at(-1));
+  assert.equal(widths.at(-1),widths.at(-12));
+});
+
+test('solid hourglasses flank three outlined pairs with open waists and wider tops',async()=>{
+  const {ceiling,T}=await bridgeModel();
+  const named=name=>ceiling.getObjectsByProperty('name',name);
+  const solids=named('Solid hourglass'),tops=named('Hourglass upper rib');
+  assert.equal(solids.length,4);
+  assert.equal(tops.length,12);
+  assert.equal(named('Hourglass crossbar').length,6);
+  for(const {geometry} of named('Hourglass crossbar')){
+    const bar=geometry.parameters.path;
+    const [a,b]=[0,1].map(t=>{
+      const joint=bar.getPoint(t);
+      return tops.find(o=>o.geometry.parameters.path.getPoint(1).distanceTo(joint)<1e-5);
+    });
+    assert.ok(bar.getLength()>.18&&bar.getLength()<.23);
+    assert.ok(a.geometry.parameters.path.getPoint(0).distanceTo(b.geometry.parameters.path.getPoint(0))>.39);
+  }
+  let forward=0;
+  for(const {geometry} of solids){
+    const {widthSegments:w,heightSegments:h}=geometry.parameters;
+    const at=(x,y)=>new T.Vector3().fromBufferAttribute(geometry.attributes.position,y*(w+1)+x);
+    const span=y=>at(0,y).distanceTo(at(w,y));
+    const waist=Math.min(...Array.from({length:h+1},(_,y)=>span(y)));
+    assert.ok(waist<.55*Math.min(span(0),span(h)));
+    const end=at(w/2,0);
+    if(end.z<bulwark[2][1]){
+      assert.ok(end.z>bulwark[1][1]);
+      assert.ok(Math.abs(at(w/2,h).x)>1.25);
+      forward++;
+    }
+  }
+  assert.equal(forward,2);
+});
+
+test('five evenly spaced ribs on each side end over the forward display seams',async()=>{
+  const {root,ceiling,T}=await bridgeModel();
+  const ribs=ceiling.getObjectsByProperty('name','Vault cross rib');
+  const seams=root.getObjectsByProperty('name','Sidewall seam')
+    .map(o=>root.worldToLocal(o.getWorldPosition(new T.Vector3())));
+  assert.equal(ribs.length,10);
+  for(const side of [-1,1]){
+    const run=ribs.map(o=>new T.Box3().setFromBufferAttribute(o.geometry.attributes.position))
+      .filter(b=>b.min.x*side>0).sort((a,b)=>a.min.z-b.min.z);
+    const seam=Math.min(...seams.filter(p=>p.x*side>0).map(p=>p.z));
+    assert.equal(run.length,5);
+    const first=run[0].getCenter(new T.Vector3()).z,pitch=(seam-first)/4;
+    assert.ok(pitch>.5&&pitch<.56);
+    for(const [i,bounds] of run.entries()){
+      assert.ok(Math.abs(bounds.getCenter(new T.Vector3()).z-(first+i*pitch))<.001);
+      assert.ok(bounds.max.z-bounds.min.z<.042);
+      assert.ok(bounds.max.y-bounds.min.y>.42);
+    }
+  }
 });
 
 test('the carpet follows the walking height at the dividers, on both ramps and under command',async()=>{

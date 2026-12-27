@@ -361,7 +361,7 @@ function buildAftStations(s,root,{porcelain,seal,umber,luminous,hull},panels){
   const {group,box,mat,patch,rod,pi}=s;
   const joint=mat(0x59453b,.76),lip=mat(0x27212b,.38);
   const trim=mat(0xe9d9b9,.58),mark=mat(0x91816e,.59);
-  const hoodDepth=.533,fold=2.074;
+  const hoodDepth=aftDepth-.077,fold=2.074,baseDepth=aftDepth-.06;
   for(const side of [-1,1]){
     function glass(material,start,end,low,high,offset){
       return patch(root,material,1,1,(u,v)=>{
@@ -371,7 +371,7 @@ function buildAftStations(s,root,{porcelain,seal,umber,luminous,hull},panels){
       });
     }
     glass(seal,0,aftDepth,0,2.302,0);
-    glass(panels.wings[side<0?1:0],.032,aftDepth-.073,1.073,1.675,.003).name='Aft return';
+    glass(panels.wings[side<0?1:0],.027,aftDepth-.062,1.073,1.675,.003).name='Aft return';
   }
   function bay(left,right,index){
     function point(t,d,y){
@@ -382,27 +382,30 @@ function buildAftStations(s,root,{porcelain,seal,umber,luminous,hull},panels){
       return patch(root,m,8,4,(u,v)=>point(inset+u*(1-2*inset),d0+(d1-d0)*v,y0+(y1-y0)*v));
     }
     face(seal,0,0,0,2.497);
-    face(seal,.55,0,.55,.814);
-    face(lip,.55,.805,aftDepth,.805);
+    face(seal,baseDepth,0,baseDepth,.814);
+    face(lip,baseDepth,.805,aftDepth,.805);
     face(lip,aftDepth,.805,aftDepth,.848);
-    face(seal,aftDepth,.848,.014,1.078);
+    // Follow the rake of the desk so the touch surface stays just above
+    // the black backing even on the two flared outer stations.
+    const desk=(t,lift=0)=>[aftDepth+(.014-aftDepth)*t,.848+.23*t+lift];
+    face(seal,...desk(0),...desk(1));
     face(seal,.014,1.078,.014,1.703);
     face(panels.displays[index],.018,1.091,.018,1.675,.022).name='Aft monitor';
-    face(panels.keyboards[index],.591,.86,.045,1.071,.029).name='Aft keyboard';
+    face(panels.keyboards[index],...desk(.05,.004),...desk(.945,.004),.029).name='Aft keyboard';
     face(trim,.018,1.687,.028,1.695,.163);
     // Kick out over the glass, fold upright into a short white fascia,
     // then turn the diffuser down towards the keyboard.
     face(joint,.018,1.704,hoodDepth-.004,fold+.001);
     face(porcelain,.022,1.702,hoodDepth,fold,.003).name='Aft hood';
-    face(joint,hoodDepth-.004,fold,.531,2.202);
-    face(trim,hoodDepth,fold,.535,2.202,.003);
-    face(joint,.535,2.202,aftDepth,2.22);
-    face(luminous,.536,2.199,aftDepth,2.217,.002).name='Aft light';
+    face(joint,hoodDepth-.004,fold,hoodDepth-.002,2.202);
+    face(trim,hoodDepth,fold,hoodDepth+.002,2.202,.003);
+    face(joint,hoodDepth+.002,2.202,aftDepth,2.22);
+    face(luminous,hoodDepth+.003,2.199,aftDepth,2.217,.002).name='Aft light';
     face(hull,aftDepth,2.217,aftDepth,2.276);
-    face(trim,.538,2.09,.538,2.101,.458);
+    face(trim,hoodDepth+.005,2.09,hoodDepth+.005,2.101,.458);
     // The centre insert stands proud of the two narrow, full-height ends.
     // Its two padded panels meet over a separate dark toe kick.
-    const [a,,b]=point(0,.554,0),[x,,z]=point(1,.554,0);
+    const [a,,b]=point(0,baseDepth+.004,0),[x,,z]=point(1,baseDepth+.004,0);
     const width=Math.hypot(x-a,z-b);
     const cabinet=group(root,(a+x)/2,aftRise,(b+z)/2,-Math.atan2(z-b,x-a));
     box(cabinet,joint,0,.43,-.018,width-.003,.765,.041);

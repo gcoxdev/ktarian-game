@@ -1079,6 +1079,7 @@ export function wingDepth(outward){
   return (Math.sqrt(B*B-A*C)-B)/A;
 }
 export const bulwark=[[3.96,3.67],[4.209,4.619],[4.39,5.67],[4.46,6.741],[4.426,7.802],[4.38,8.23]];
+export const displaySeamOffset=.398;
 const landing=bulwark.at(-1);
 export const rampStart=bulwark[0][1],railStart=rail.centre+rail.length*Math.cos(rail.sweep);
 const railTipX=rail.width*Math.sin(rail.sweep),rampEnd=bulwark.at(-2)[1];
@@ -1182,13 +1183,20 @@ export function deckEdge(z){
   const [x,a]=bulwark[i-1],[u,b]=bulwark[i];
   return x+(u-x)*(z-a)/(b-a);
 }
-// The five displays follow equal chords. At each end the angled return
-// joins the last monitor to the doorway, bounding both the hood and desk.
-export const aftArc={radius:7.55,centre:3.708,angle:.321};
+// The front edge follows the lighting and carpet up to the keypad pillars.
+export const aftArc={radius:6.94,centre:3.708,angle:.321};
 export const aftJoints=[-2.5,-1.5,-.5,.5,1.5,2.5];
 export const aftRoles=['SCIENCE I','SCIENCE II','MISSION OPS','ENVIRONMENT','ENGINEERING'];
-export const aftDepth=.61;
+export const aftDepth=.4424;
 const pillar=[2.55,10.168];
+// Fit five equal chords through the centre and the ends of the angled
+// side glass. Keeping the two arcs separate leaves the aisle fixed.
+const returnAngle=.235;
+const endX=pillar[0]-aftDepth*Math.sin(returnAngle);
+const backZ=aftArc.centre+aftArc.radius+aftDepth;
+const rise=backZ-(pillar[1]+aftDepth*Math.cos(returnAngle));
+const backRadius=(endX*endX+rise*rise)/(2*rise);
+const backAngle=Math.asin(endX/backRadius);
 // The posts look down the radius of the aft wall. Each face ends
 // at the corresponding lobby opening and has an inward angled return.
 export function aftJamb(side){
@@ -1198,13 +1206,12 @@ export function aftJamb(side){
 }
 export function aftSection(bay,depth){
   const {radius,centre,angle}=aftArc;
-  const a=angle*bay/2.5;
-  if(Math.abs(bay)===2.5){
-    const t=depth/aftDepth;
-    return [(1-t)*radius*Math.sin(a)+t*Math.sign(bay)*pillar[0],
-      (1-t)*(centre+radius*Math.cos(a))+t*pillar[1]];
-  }
-  return [(radius-depth)*Math.sin(a),centre+(radius-depth)*Math.cos(a)];
+  const u=bay/2.5,t=depth/aftDepth;
+  const [x,z]=Math.abs(u)===1?[u*pillar[0],pillar[1]]:
+    [radius*Math.sin(angle*u),centre+radius*Math.cos(angle*u)];
+  const a=backAngle*u;
+  return [(1-t)*backRadius*Math.sin(a)+t*x,
+    (1-t)*(backZ-backRadius*(1-Math.cos(a)))+t*z];
 }
 const reverse=points=>points.slice().reverse();
 const aftLimit=reverse(aftJoints).map(bay=>aftSection(bay,aftDepth));
@@ -1277,7 +1284,9 @@ bridgeViews.push(['Science stations',toOffice(-1.74,aftRise+1.495,9.202),toOffic
   ['Lift lobby',toOffice(-1.72,aftRise+1.53,9.167),toOffice(-4.043,aftRise+1.201,9.518),67],
   ['Head door',toOffice(4.297,aftRise+1.53,9.389),toOffice(headSeam[0],aftRise+1.251,headSeam[1]),72],
   ['Station lights',toOffice(0,1.53,.94),toOffice(0,.58,3.45),71],
-  ['Wing displays',toOffice(1.51,commandY+1.38,7.87),toOffice(1.646,commandY+.69,7.514),62]);
+  ['Wing displays',toOffice(1.51,commandY+1.38,7.87),toOffice(1.646,commandY+.69,7.514),62],
+  ['Viewer beam',toOffice(-2.77,1.53,4.68),toOffice(0,3.49,3.87),79],
+  ['Ceiling layout',toOffice(-.29,.46,5.86),toOffice(-.142,3.5,5.86),121]);
 
 // Enter perpendicular to the doorway, then bend around the port pilot's seat.
 export const crossingTime=9.6;
@@ -1411,7 +1420,7 @@ export function bridgeDisplays(s){
     });
   }
   const displays=aftRoles.map((_,i)=>mainDisplay(i));
-  const keyboards=aftRoles.map((name,i)=>artwork(800,480,p=>{
+  const keyboards=aftRoles.map((name,i)=>artwork(800,362,p=>{
     const {rect,type}=p;
     rect(18,17,366,34,ivory,14);
     type(name,43,42,21,ink);
@@ -1421,32 +1430,35 @@ export function bridgeDisplays(s){
       type(String(157+j*91),x+11,40,17,ink);
     }
     const split=[279,416,309,365,480][i];
-    rect(split,63,6,391,lavender);
+    rect(split,63,6,284,lavender);
     rect(19,62,756,5,cool);
-    data(p,19,83,split-31,223,Math.round(split/74),7,i);
-    data(p,19,317,split-31,136,Math.round(split/51),5,i+13);
+    data(p,19,76,split-31,146,Math.round(split/74),5,i);
+    data(p,19,230,split-31,118,Math.round(split/51),4,i+13);
     const x=split+21;
-    data(p,x,81,779-x,85,5,3,i+9);
-    rect(x,181,778-x,95,ivory,29);
-    rect(x+64,218,693-x,66,ink,14);
-    rect(x,259,39,186,ivory);
-    for(let j=0;j<4;j++)rect(x,267+j*48,42,7,ink);
-    data(p,x+53,242,728-x,216,Math.round((728-x)/73),8,i+17);
+    data(p,x,76,779-x,78,5,3,i+9);
+    rect(x,160,778-x,65,ivory,23);
+    rect(x+64,187,693-x,46,ink,14);
+    rect(x,205,39,140,ivory);
+    for(let j=0;j<4;j++)rect(x,217+j*34,42,6,ink);
+    data(p,x+53,207,728-x,141,Math.round((728-x)/73),5,i+17);
   }));
-  const wings=[0,1].map(i=>artwork(512,480,p=>{
+  const wings=[0,1].map(i=>artwork(448,768,p=>{
     const {rect,type,oval}=p;
     if(!i){
-      type('AUXILIARY SYSTEMS',62,68,24,'#8dcabd');
+      type('AUXILIARY SYSTEMS',28,75,32,'#8dcabd');
       for(let j=0;j<8;j++){
-        rect(51,95+j*41,115,15,'#4e8f83',5);
-        type(String(164634+j*193),212,112+j*41,18,'#8bd3af');
-        rect(335,95+j*41,31+random()*90,13,'#9bc5ab',4);
+        const y=122+j*79;
+        rect(28,y,180,28,'#4e8f83',6);
+        type(String(164634+j*193),290,y+25,30,'#8bd3af');
+        rect(28,y+41,106+random()*280,12,'#9bc5ab',4);
       }
     }else{
-      rect(18,34,471,30,ivory,15);rect(18,411,471,30,ivory,15);
-      for(let j=0;j<6;j++)oval(263,243,59+j*19,16+j*19,j%2?gold:ivory);
-      rect(101,240,298,7,gold);
-      type('STRUCTURAL INTEGRITY',105,102,21);
+      rect(18,26,412,33,ivory,15);rect(18,709,412,33,ivory,15);
+      type('STRUCTURAL INTEGRITY',32,117,28);
+      p.c.lineWidth=2;
+      for(let j=0;j<6;j++)oval(224,316,72+j*22,22+j*22,j%2?gold:ivory);
+      rect(42,312,364,8,gold);
+      data(p,30,495,388,188,5,6,17);
     }
   }));
   const pads=['CONN','OPERATIONS','COMMAND','NAVIGATION'].map((label,i)=>artwork(960,344,p=>{
@@ -1934,7 +1946,7 @@ function buildAftStations(s,root,{porcelain,seal,umber,luminous,hull},panels){
   const {group,box,mat,patch,rod,pi}=s;
   const joint=mat(0x59453b,.76),lip=mat(0x27212b,.38);
   const trim=mat(0xe9d9b9,.58),mark=mat(0x91816e,.59);
-  const hoodDepth=.533,fold=2.074;
+  const hoodDepth=aftDepth-.077,fold=2.074,baseDepth=aftDepth-.06;
   for(const side of [-1,1]){
     function glass(material,start,end,low,high,offset){
       return patch(root,material,1,1,(u,v)=>{
@@ -1944,7 +1956,7 @@ function buildAftStations(s,root,{porcelain,seal,umber,luminous,hull},panels){
       });
     }
     glass(seal,0,aftDepth,0,2.302,0);
-    glass(panels.wings[side<0?1:0],.032,aftDepth-.073,1.073,1.675,.003).name='Aft return';
+    glass(panels.wings[side<0?1:0],.027,aftDepth-.062,1.073,1.675,.003).name='Aft return';
   }
   function bay(left,right,index){
     function point(t,d,y){
@@ -1955,27 +1967,30 @@ function buildAftStations(s,root,{porcelain,seal,umber,luminous,hull},panels){
       return patch(root,m,8,4,(u,v)=>point(inset+u*(1-2*inset),d0+(d1-d0)*v,y0+(y1-y0)*v));
     }
     face(seal,0,0,0,2.497);
-    face(seal,.55,0,.55,.814);
-    face(lip,.55,.805,aftDepth,.805);
+    face(seal,baseDepth,0,baseDepth,.814);
+    face(lip,baseDepth,.805,aftDepth,.805);
     face(lip,aftDepth,.805,aftDepth,.848);
-    face(seal,aftDepth,.848,.014,1.078);
+    // Follow the rake of the desk so the touch surface stays just above
+    // the black backing even on the two flared outer stations.
+    const desk=(t,lift=0)=>[aftDepth+(.014-aftDepth)*t,.848+.23*t+lift];
+    face(seal,...desk(0),...desk(1));
     face(seal,.014,1.078,.014,1.703);
     face(panels.displays[index],.018,1.091,.018,1.675,.022).name='Aft monitor';
-    face(panels.keyboards[index],.591,.86,.045,1.071,.029).name='Aft keyboard';
+    face(panels.keyboards[index],...desk(.05,.004),...desk(.945,.004),.029).name='Aft keyboard';
     face(trim,.018,1.687,.028,1.695,.163);
     // Kick out over the glass, fold upright into a short white fascia,
     // then turn the diffuser down towards the keyboard.
     face(joint,.018,1.704,hoodDepth-.004,fold+.001);
     face(porcelain,.022,1.702,hoodDepth,fold,.003).name='Aft hood';
-    face(joint,hoodDepth-.004,fold,.531,2.202);
-    face(trim,hoodDepth,fold,.535,2.202,.003);
-    face(joint,.535,2.202,aftDepth,2.22);
-    face(luminous,.536,2.199,aftDepth,2.217,.002).name='Aft light';
+    face(joint,hoodDepth-.004,fold,hoodDepth-.002,2.202);
+    face(trim,hoodDepth,fold,hoodDepth+.002,2.202,.003);
+    face(joint,hoodDepth+.002,2.202,aftDepth,2.22);
+    face(luminous,hoodDepth+.003,2.199,aftDepth,2.217,.002).name='Aft light';
     face(hull,aftDepth,2.217,aftDepth,2.276);
-    face(trim,.538,2.09,.538,2.101,.458);
+    face(trim,hoodDepth+.005,2.09,hoodDepth+.005,2.101,.458);
     // The centre insert stands proud of the two narrow, full-height ends.
     // Its two padded panels meet over a separate dark toe kick.
-    const [a,,b]=point(0,.554,0),[x,,z]=point(1,.554,0);
+    const [a,,b]=point(0,baseDepth+.004,0),[x,,z]=point(1,baseDepth+.004,0);
     const width=Math.hypot(x-a,z-b);
     const cabinet=group(root,(a+x)/2,aftRise,(b+z)/2,-Math.atan2(z-b,x-a));
     box(cabinet,joint,0,.43,-.018,width-.003,.765,.041);
@@ -2006,22 +2021,24 @@ function buildAftStations(s,root,{porcelain,seal,umber,luminous,hull},panels){
 }
 
 // vault.mjs
-const vaultNose=.902, vaultWidth=2.272, spring=2.915, browRise=.34, domeRise=.81;
+const vaultNose=.902, vaultWidth=2.272, spring=2.915, browRise=.323, domeRise=.81;
 // The central panes are flat. A crease leads into a descending arc
 // with its steepest section tucked into the cornice.
-function shoulder(u,flat){
+function shoulder(u,flat,slope=.21){
   const r=Math.min(1,Math.max(0,(Math.abs(u)-flat)/(1-flat)));
-  return .21*(1-r)+.79*Math.sqrt(Math.max(0,1-r*r));
+  return slope*(1-r)+(1-slope)*Math.sqrt(Math.max(0,1-r*r));
 }
+const creaseAt=t=>.56-.13*t*t;
+const shoulderAt=(u,t)=>shoulder(u,creaseAt(t),.58-.37*t*t);
 export function viewerCrown(x){
-  return spring+browRise*shoulder(x/vaultWidth,.502);
+  return spring+browRise*shoulderAt(x/vaultWidth,0);
 }
 
 // A tapered barrel vault over the viewer joins a half ellipse over tactical.
 // All the trim uses the same surface as the diffusers, even at the shoulder.
 export function bridgeVault(s,ceiling,{hull,casework,edge,umber,luminous,stars},brow){
-  const {pi,T,mesh,mat,basic,texture,gradient,group,box,patch,tube,rounded,extrude,lathe}=s;
-  const centre=6.712,depth=3.55,radius=3.79;
+  const {pi,T,mesh,mat,basic,texture,gradient,group,box,patch,tube,extrude,lathe}=s;
+  const centre=6.712,depth=3.55,radius=3.79,hub=1.607,hubY=3.51;
   const path=(count,point)=>Array.from({length:count+1},(_,i)=>point(i/count));
   const width=t=>radius-(radius-vaultWidth)*(1-t)**1.87;
   const distance=centre-vaultNose;
@@ -2030,7 +2047,9 @@ export function bridgeVault(s,ceiling,{hull,casework,edge,umber,luminous,stars},
     const t=Math.min(1,(z-vaultNose)/distance);
     if(z>=centre)return spring+domeRise*shoulder(Math.hypot(x/radius,(z-centre)/depth),.43);
     if(t===0)return viewerCrown(x);
-    return spring+mix(browRise,domeRise,t*(2-t))*shoulder(x/width(t),.502-.072*t*t);
+    // The flat centre reaches its full height at the front of the ring.
+    const rise=Math.max(0,Math.min(1,(z-1)/(centre-hub-1)));
+    return spring+mix(browRise,domeRise,rise*(2-rise))*shoulderAt(x/width(t),t);
   }
   function fore(u,t,drop=0){
     const x=width(t)*u,z=vaultNose+distance*t;
@@ -2049,100 +2068,138 @@ export function bridgeVault(s,ceiling,{hull,casework,edge,umber,luminous,stars},
   }
   patch(ceiling,diffuser,128,48,(u,v)=>stern(Math.sin(v*pi/2),(u-.5)*pi));
 
-  // The longitudinal beam broadens at the grille and sweeps into the
-  // forward pair of shoulders. The cross ribs terminate at its outer lips.
-  const hub=1.607, hubY=3.51;
-  const spineGrade=.087;
-  const spineY=z=>3.223+spineGrade*(z-vaultNose);
-  const spineWidth=z=>.523+.018*(z-vaultNose)+.325*Math.min(1,Math.max(0,(z-3.214)/.756))+
-    .654*Math.max(0,z-4.871);
-  function spine(u,v,lift=0){
-    const z=mix(vaultNose,5.403,v);
-    return [(2*u-1)*spineWidth(z),spineY(z)+lift,z];
-  }
-  patch(ceiling,hull,2,64,(u,v)=>spine(u,v));
-  for(const side of [0,1]){
-    patch(ceiling,hull,1,64,(u,v)=>spine(side,v,.246*u));
-    tube(ceiling,casework,.017,path(52,t=>spine(side,t,.009)),false,72);
-  }
-  for(const t of [.071,.184,.297,.41,.523]){
-    const z=vaultNose+distance*t,stop=spineWidth(z)/width(t),crease=.502-.072*t*t;
-    for(const side of [-1,1]){
-      // Preserve the bend where the flat pane meets the shoulder.
-      const rib=[...path(10,u=>fore(side*mix(stop,crease,u),t,.011)),
-        ...path(36,u=>{
-          const r=Math.sin(pi*u/2);
-          return fore(side*mix(crease,1,r),t-(.04+.105*t)*r*(2-r),.011);
-        }).slice(1)];
-      tube(ceiling,edge,.019,rib,false,68);
+  // Follow the diffuser at a constant depth. The lower face runs from
+  // the 3.031 m lip of the viewer to the underside of the circular frame.
+  const beamDepth=spring+domeRise-(hubY+.008);
+  const spineY=z=>height(0,z)-beamDepth;
+  const spineWidth=z=>mix(.555,.85,Math.max(0,Math.min(1,(z-3.24)/.76)));
+  const edgeRows=[];
+  const grille=mat(0x24161a,.74,null,{side:T.DoubleSide});
+  const lampStart=1.121,lampEnd=3.255,ventStart=3.555,ventEnd=5.015;
+  function beamPoint(x,z,lift=0){return [x,spineY(z)+lift,z]}
+  // Build the underside in strips around two actual holes. The same
+  // rounded contour defines each opening, its return and its inset face.
+  function opening(start,end,r,halfWidth,lift,material,name){
+    function contour(t,inset){
+      const z=start+r+(end-start-2*r)*Math.max(0,Math.min(1,(t-.2)/.6));
+      const a=pi/2*(Math.min(0,t*5-1)+Math.max(0,t*5-4));
+      return [halfWidth(z)-r+(r-inset)*Math.cos(a),z+(r-inset)*Math.sin(a)];
     }
+    const n=70,bevel=.018;
+    for(let i=1;i<=n;i++)edgeRows.push(contour(i/n,0)[1]);
+    for(const side of [-1,1]){
+      patch(ceiling,hull,1,n,(u,v)=>{
+        const [x,z]=contour(v,0);
+        return beamPoint(side*mix(x,spineWidth(z),u),z);
+      }).name='Spine underside';
+    }
+    const profile=[[0,0],[.006,.001],[.012,.004],[.016,.01],[bevel,.018],[bevel,lift]];
+    patch(ceiling,hull,2*n+2,profile.length-1,(u,v)=>{
+      const [offset,y]=profile[Math.round(v*(profile.length-1))];
+      const i=Math.round(u*(2*n+2))%(2*n+2);
+      const [x,z]=contour(i<=n?i/n:(2*n+1-i)/n,offset);
+      return beamPoint(i<=n?x:-x,z,y);
+    });
+    patch(ceiling,material,2,n,(u,v)=>{
+      const [x,z]=contour(v,bevel);
+      return beamPoint((2*u-1)*x,z,lift);
+    }).name=name;
   }
-  // Pitch the light and the grille with the beam. The dark slats sit
-  // inside a broad softly bevelled opening.
-  function fitting(z){
-    const g=group(ceiling,0,spineY(z),z);
-    g.rotation.x=pi/2-Math.atan(spineGrade);
-    return g;
+  function crossPiece(z0,z1){
+    edgeRows.push(...path(12,t=>mix(z0,z1,t)).slice(edgeRows.length?1:0));
+    patch(ceiling,hull,4,12,(u,v)=>{
+      const z=mix(z0,z1,v);
+      return beamPoint((2*u-1)*spineWidth(z),z);
+    }).name='Spine underside';
   }
-  const lamp=fitting(2.215);
-  extrude(lamp,edge,rounded(0,0,.516,2.201,.105),.019,0,.015);
-  extrude(lamp,luminous,rounded(0,0,.448,2.149,.091),.015,.025,.007);
-  const vent=fitting(4.373),grille=mat(0x3e2b2b,.63);
-  function grilleFrame(m,w,h,depth,z,bevel){
-    const rim=extrude(vent,m,rounded(0,0,w,h,.145),depth,z,bevel);
-    const p=rim.geometry.attributes.position;
-    for(let i=0;i<p.count;i++)p.setX(i,p.getX(i)*(1+.235*p.getY(i)));
-    rim.geometry.computeVertexNormals();
+  crossPiece(vaultNose,lampStart);
+  opening(lampStart,lampEnd,.105,()=>.232,.142,luminous,'Recessed strip');
+  crossPiece(lampEnd,ventStart);
+  const ventWidth=z=>spineWidth(z)-.39;
+  opening(ventStart,ventEnd,.098,ventWidth,.129,grille,'Grille recess');
+  // Trim the back edge to the ring so the broad shoulders meet it flush.
+  const join=x=>centre-Math.sqrt((hub-.015)**2-x*x);
+  patch(ceiling,hull,64,5,(u,v)=>{
+    const x=(2*u-1)*spineWidth(ventEnd);
+    return beamPoint(x,mix(ventEnd,join(x),v));
+  }).name='Spine underside';
+  // Share the exact underside vertices at the bends. Round off the edge
+  // within the side profile so there is no separate projecting trim.
+  edgeRows.push(...path(5,t=>mix(ventEnd,join(spineWidth(ventEnd)),t)).slice(1));
+  const edgeProfile=[[0,0],[.006,.001],[.01,.004],[.012,.009],[.012,beamDepth+.005]];
+  for(const side of [-1,1]){
+    patch(ceiling,hull,edgeProfile.length-1,edgeRows.length-1,(u,v)=>{
+      const [dx,dy]=edgeProfile[Math.round(u*(edgeProfile.length-1))];
+      const z=edgeRows[Math.round(v*(edgeRows.length-1))];
+      return beamPoint(side*(spineWidth(z)+dx),z,dy);
+    }).name='Spine side';
   }
-  grilleFrame(edge,1.072,1.25,.023,0,.017);
-  grilleFrame(grille,.983,1.165,.014,.032,.006);
-  for(let i=-13;i<=13;i++){
-    const w=(.98-.123*Math.max(0,Math.abs(i)-11)**2/4)*(1+.235*i*.042);
-    box(vent,umber,0,i*.042,.055,w,.017,.026,.007);
+  for(let i=0;i<34;i++){
+    const z=mix(ventStart+.055,ventEnd-.055,i/33);
+    const w=ventWidth(z)-.018;
+    box(ceiling,umber,0,spineY(z)+.113,z,2*w,.032,.018,.005).name='Grille slat';
   }
 
-  // Unwrap each of the three fans between the broad structural members.
-  // A rib starts on a circle and ends on either the ellipse or the straight
-  // fore section. Using one perimeter coordinate keeps the split continuous.
-  function spoke(inner,outer,v,drop){
-    const t=1-(1-v)**2;
-    const extra=Math.max(0,Math.abs(outer)-pi/2);
-    const a=Math.sign(outer)*Math.min(Math.abs(outer),pi/2);
-    const [x,,z]=extra?fore(Math.sign(outer),1-extra*depth/distance):stern(1,a);
-    const px=mix(hub*Math.sin(inner),x,t),pz=mix(centre+hub*Math.cos(inner),z,t);
+  // Project the forward display seam along the sloping side wall. Space
+  // the ribs evenly up to that plane, including the bends at the rim.
+  const [[x1,z1],[x2,z2]]=bulwark;
+  const firstRib=vaultNose+.70;
+  const lastRib=(z1+z2)/2-displaySeamOffset*(z2-z1)/Math.hypot(x2-x1,z2-z1);
+  for(let i=0;i<5;i++){
+    const z=mix(firstRib,lastRib,i/4),t=(z-vaultNose)/distance;
+    const stop=spineWidth(z)/width(t),crease=creaseAt(t);
+    for(const side of [-1,1]){
+      const rib=[...path(10,u=>fore(side*mix(stop,crease,u),t,.011)),
+        ...path(36,u=>fore(side*mix(crease,1,Math.sin(pi*u/2)),t,.011)).slice(1)];
+      tube(ceiling,edge,.02,rib,false,68).name='Vault cross rib';
+    }
+  }
+
+  // Measure the half-width along both the hub and the rim in metres, so
+  // each hourglass narrows at its waist before flaring at the other end.
+  const firstLocker=(bulwark[1][1]+bulwark[2][1])/2;
+  const rear=[.693,.701],forward=[2.142,pi/2+(centre-firstLocker)/depth];
+  function spoke(inner,outer,t,offset,drop){
+    const from=inner+offset/hub,to=outer+offset/depth;
+    const extra=Math.abs(to)-pi/2;
+    const [x,,z]=extra>0?fore(Math.sign(to),1-extra*depth/distance):stern(1,to);
+    const px=mix((hub-.009)*Math.sin(from),x,t),pz=mix(centre+(hub-.009)*Math.cos(from),z,t);
     return [px,height(px,pz)-drop,pz];
   }
+  const radial=v=>1-(1-v)**2,waist=.36;
   for(const side of [-1,1]){
-    for(const [inner,outer] of [[.78,.772],[2.514,2.185]]){
+    for(const [inner,outer] of [rear,forward]){
       function beam(u,v,lift=0){
-        const flare=.104+.112*Math.max(0,1-v/.119);
-        const drop=.08-.047*Math.max(0,(v-.75)/.25);
-        const p=spoke(side*(inner+u*flare),side*(outer+u*.081),v,drop);
-        p[1]+=.147*lift-.121*Math.max(0,1-v/.23);
+        const t=radial(v);
+        const narrow=Math.max(0,1-t/waist),spread=Math.max(0,(t-waist)/(1-waist));
+        const half=.14+.196*narrow**1.35+.19*spread**1.45;
+        const drop=.116+.092*narrow**2-.075*spread**6;
+        const p=spoke(side*inner,side*outer,t,u*half,drop);
+        p[1]+=lift*(drop+.009);
         return p;
       }
-      patch(ceiling,hull,12,52,(u,v)=>beam(2*u-1,v));
+      patch(ceiling,hull,12,64,(u,v)=>beam(2*u-1,v)).name='Solid hourglass';
       for(const j of [-1,1]){
-        patch(ceiling,hull,1,52,(u,v)=>beam(j,v,u));
-        tube(ceiling,casework,.014,path(48,t=>beam(j,t,.05)),false,72);
+        patch(ceiling,hull,1,64,(u,v)=>beam(j,v,u));
+        tube(ceiling,casework,.011,path(64,t=>beam(j,t,.077)),false,88);
       }
     }
   }
-  for(const [a,b,c,d] of [[-2.514,-.78,-2.185,-.772],[-.78,.78,-.772,.772],[.78,2.514,.772,2.185]]){
-    for(const k of [.25,.75]){
-      const fork=.226;
-      function rib(offset,t){
-        const spread=Math.max(0,(t-fork)/(1-fork));
-        // Each pair pinches at the crossbar, then splays into two
-        // separate curved outer panels.
-        const split=.034+.031*Math.max(0,1-t/fork)+.088*spread*(2-spread);
-        return spoke(mix(a,b,k+offset*split),mix(c,d,k+offset*split),t,.014);
+  // One pair of outlined panels over the aft bank and another on each
+  // side. Place the crossbar at exactly the same radius as the solid waist.
+  const mirror=pair=>pair.map(a=>-a);
+  for(const [[a,b],[c,d]] of [[mirror(forward),mirror(rear)],[mirror(rear),rear],[rear,forward]]){
+    for(const k of [.317,.683]){
+      function rib(side,t){
+        const spread=Math.max(0,(t-waist)/(1-waist));
+        const half=t<waist?mix(.21,.099,t/waist):mix(.099,.564,spread*(1.46-.46*spread));
+        return spoke(mix(a,c,k),mix(b,d,k),t,side*half,.015);
       }
       for(const side of [-1,1]){
-        tube(ceiling,edge,.017,path(12,u=>rib(side,fork*u)),false,20);
-        tube(ceiling,edge,.017,path(44,u=>rib(side,mix(fork,1,u))),false,68);
+        tube(ceiling,edge,.017,path(12,u=>rib(side,waist*u)),false,20).name='Hourglass upper rib';
+        tube(ceiling,edge,.017,path(44,u=>rib(side,mix(waist,1,radial(u)))),false,68);
       }
-      tube(ceiling,edge,.015,path(6,t=>rib(2*t-1,fork)),false,10);
+      tube(ceiling,edge,.015,path(6,t=>rib(2*t-1,waist)),false,10).name='Hourglass crossbar';
     }
   }
 
@@ -2160,9 +2217,9 @@ export function bridgeVault(s,ceiling,{hull,casework,edge,umber,luminous,stars},
     const circle=mesh(skylight,new T.TorusGeometry(r,w,10,144),m,0,y,0);
     circle.rotation.x=pi/2;
   }
-  for(const a of [-2.318,-1.642,-.976,-.012,.976,1.642,2.318]){
+  for(const a of [-2.46,-1.412,-.976,-.012,.976,1.412,2.46]){
     const port=group(skylight,hub*Math.sin(a),.103,hub*Math.cos(a),a);
-    box(port,casework,0,0,.014,.242,.099,.028,.013);
+    box(port,casework,0,0,.014,.228,.099,.028,.013);
     box(port,grille,0,0,.031,.206,.066,.013,.005);
     for(let j=-1;j<=1;j++)box(port,edge,0,.017*j,.039,.195,.005,.004);
   }
@@ -2188,28 +2245,57 @@ export function bridgeVault(s,ceiling,{hull,casework,edge,umber,luminous,stars},
       arc.push(arc.at(-1)+span/steps);
     }
   }
-  const rear=pi*depth,run=distance*2+rear;
+  const rearLength=pi*depth,run=distance*2+rearLength;
   const rim=arc.map(s=>{
     const t=s*run/arc.at(-1);
     if(t<distance)return fore(1,t/distance);
-    if(t>distance+rear)return fore(-1,(run-t)/distance);
+    if(t>distance+rearLength)return fore(-1,(run-t)/distance);
     return stern(1,pi/2-(t-distance)/depth);
   });
   // A quarter ellipse starts upright at the wall, then flattens under
   // the vault. Roll the same surface up into the thin diffuser bead.
   const bevel=22,roll=[[-.016,-.069],[-.031,-.062],[-.044,-.047],
     [-.048,-.029],[-.045,-.012],[-.034,-.003],[-.021,.001],[.012,.024]];
-  patch(ceiling,hull,rim.length-1,bevel+roll.length,(u,v)=>{
-    const i=Math.round(u*(rim.length-1)),j=Math.round(v*(bevel+roll.length));
+  // At the viewer, turn the cove down into the two door jambs. Ease
+  // the extra height out along the wall and keep the rim tangent flat.
+  const fromEnd=arc.map(s=>Math.min(s,arc.at(-1)-s));
+  const turn=fromEnd.map(s=>Math.max(0,1-s/.41)**2);
+  const lip=fromEnd.map(s=>(1+Math.cos(pi*Math.min(1,s/1.6)))/2);
+  const lipDrop=.082,lipDepth=.17;
+  function covePoint(i,j){
     const [x,y,z]=rim[i],[a,b,c]=base[i];
     if(j<=bevel){
-      const t=j*pi/(2*bevel);
-      return [mix(x,a,Math.cos(t)),mix(b,y-.071,Math.sin(t)),mix(z,c,Math.cos(t))];
+      const t=j*pi/(2*bevel),w=Math.cos(t);
+      return [mix(x,a,w),mix(b-.35*turn[i],y-.071-lipDrop*lip[i],Math.sin(t)),
+        mix(z+lipDepth*lip[i],c+.107*turn[i],w)];
     }
     const [p,,q]=rim[Math.max(0,i-1)],[r,,s]=rim[Math.min(rim.length-1,i+1)];
     const [offset,h]=roll[j-bevel-1],scale=offset/Math.hypot(r-p,s-q);
-    return [x+scale*(s-q),y+h,z-scale*(r-p)];
-  }).name='Vault cove';
+    const f=lip[i]*(1-(j-bevel)/roll.length);
+    return [x+scale*(s-q),y+h-lipDrop*f,z-scale*(r-p)+lipDepth*f];
+  }
+  const rows=bevel+roll.length;
+  patch(ceiling,hull,rim.length-1,rows,(u,v)=>
+    covePoint(Math.round(u*(rim.length-1)),Math.round(v*rows))).name='Vault cove';
+  // Return the curved ends into the viewer surround and close the
+  // underside of each jamb where it meets the light over the doorway.
+  for(const side of [-1,1]){
+    const at=k=>side>0?k:rim.length-1-k;
+    const [x,,z]=covePoint(at(0),0);
+    const foot=[x,-.02,z],back=vaultNose-.028;
+    patch(ceiling,hull,rows+1,1,(u,v)=>{
+      const j=Math.round(u*(rows+1))-1;
+      const [a,b,c]=j<0?foot:covePoint(at(0),j);
+      return [a,b,mix(c,back,v)];
+    }).name='Viewer cove return';
+    const steps=turn.findIndex((_,i)=>turn[at(i)]===0);
+    patch(ceiling,hull,steps+1,1,(u,v)=>{
+      const k=Math.round(u*(steps+1))-1;
+      const [a,b,c]=k<0?foot:covePoint(at(k),0);
+      return [a+side*.092*v,b,c-.065*v];
+    });
+    patch(ceiling,hull,1,1,(u,v)=>[x+side*.092,mix(foot[1],base[at(0)][1],v),mix(z-.065,back,u)]);
+  }
   tube(ceiling,umber,.011,rim.map(([x,y,z])=>[x,y+.017,z]),false,288);
   const reverse=points=>points.slice().reverse();
   const perimeter=[...escapeLobby.outline,...bulwark.slice(1,-1),
@@ -2334,22 +2420,23 @@ export function makeBridge(s,walnut){
     const a=corners[i],b=corners[i+1],steps=Math.max(1,Math.ceil(a.distanceTo(b)*23));
     for(let k=0;k<steps;k++)outline.push([a.x+(b.x-a.x)*k/steps,a.y+(b.y-a.y)*k/steps]);
   }
+  const flare=.078;
   function reveal(x,y,f){
     const a=2*x/viewerWidth;
     const top=(.163-.277*a*a)*Math.max(0,y-1.6);
-    const spread=.039*f+.152*f*f*f;
+    const spread=flare*f*(.4+.6*f*f);
     return [x*(1+spread),y+top+(y-1.6)*(y>1.6?.187:.508)*f,
       viewerDepth(x)+.014+(.839-.28*a*a+.138*Math.max(0,y-1.6)*(1-.676*a*a))*f];
   }
   function border(u,f){return reveal(...outline[Math.round(u*outline.length)%outline.length],f)}
   // Ease out of the glass, then roll the cheeks into the surround.
   patch(viewer,seal,outline.length,1,(u,v)=>border(u,.018*v));
-  patch(viewer,inner,outline.length,28,(u,v)=>border(u,.018+.982*v));
+  patch(viewer,inner,outline.length,28,(u,v)=>border(u,.018+.982*v)).name='Viewer reveal';
   patch(ceiling,inner,outline.length,9,(u,t)=>{
     const [x,y,z]=border(u,1);
-    const tx=x/2.619,ty=(y-1.5)/1.5;
+    const tx=2*x/(viewerWidth*(1+flare)),ty=(y-1.5)/1.5;
     const scale=1/Math.max(Math.abs(tx),Math.abs(ty));
-    const endX=tx*scale*2.824;
+    const endX=tx*scale*Math.abs(forwardPort[0][0]);
     const top=viewerCrown(endX)+.015;
     const endY=1.5+ty*scale*(ty>0?top-1.5:1.516);
     return [x+(endX-x)*t,y+(endY-y)*t,z+(.916-z)*t*t+.105*t*(1-t)];
@@ -2442,7 +2529,7 @@ export function makeBridge(s,walnut){
         plane(bank,sign<0?schematic:plaque,0,displayY,.052,.656,displayHeight-.061);
         // Narrow joints flank the ship graphic and plaque, from the
         // local slope of the carpet to the underside of the light strip.
-        for(const x of [-.398,.398]){
+        for(const x of [-displaySeamOffset,displaySeamOffset]){
           const z=g.position.z-x*Math.sin(g.rotation.y);
           const bottom=ramp(z),top=2.486;
           box(g,seam,x,(top+bottom)/2,0,.014,top-bottom,.009,.002).name='Sidewall seam';
@@ -3656,6 +3743,9 @@ export function makeReadyRoom(T){
         // Warm bounce from the diffuser on the inward roll of the vault.
         float roll=smoothstep(2.54,2.85,y)*(1.-smoothstep(2.9,3.,y));
         outgoingLight+=stripLevel*diffuse*vec3(.146,.112,.078)*roll;
+        // Spread the reflected strip light over the length of the beam.
+        float beam=smoothstep(2.97,3.05,y)*(1.-smoothstep(3.15,4.9,aft));
+        outgoingLight+=stripLevel*diffuse*vec3(.13,.121,.096)*beam;
         // Contact shadow underneath the counter and at the deck edge.
         outgoingLight*=1.-cove*(.43*exp(-15.*abs(aboveDeck-.804))+.36*exp(-10.*abs(aboveDeck)));
       }
@@ -3852,7 +3942,7 @@ export function makeReadyRoom(T){
   }
   const bridge=makeBridge(s,walnut.clone());
   const fill=lamps.length;
-  lamp(...toOffice(0,2.72,2.56),0xfff6e2,5.36);
+  lamp(...toOffice(0,3.52,2.32),0xfff6e2,8.1);
   lamp(...toOffice(0,3.2,6.85),0xfff6e8,8.8);
   lamp(...toOffice(.24,2.91,9.48),0xfff3d9,4.05);
   for(const sign of [-1,1])lamp(...toOffice(3.83*sign,2.16,2.363),0xfff4dc,1.27);

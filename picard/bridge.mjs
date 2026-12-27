@@ -1,4 +1,4 @@
-import { readyDoor, leafInset, viewerWidth, viewerDepth, bridgeOrigin, bridgeYaw, rampStart, railStart, rail, aftRise, aftDepth, aftJoints, aftSection, aftJamb, ramp, wellFloor, wellWidth, deckEdge, bulwark, forwardPort, readyLobby, escapeLobby, liftLobby, conferenceLobby, aftPort, aftStarboard } from './bridge-plan.mjs';
+import { readyDoor, leafInset, viewerWidth, viewerDepth, bridgeOrigin, bridgeYaw, rampStart, railStart, rail, aftRise, aftDepth, aftJoints, aftSection, aftJamb, ramp, wellFloor, wellWidth, deckEdge, bulwark, displaySeamOffset, forwardPort, readyLobby, escapeLobby, liftLobby, conferenceLobby, aftPort, aftStarboard } from './bridge-plan.mjs';
 import { buildStations } from './stations.mjs';
 import { bridgeDisplays, deckLabel } from './displays.mjs';
 import { bridgeVault, viewerCrown } from './vault.mjs';
@@ -113,22 +113,23 @@ export function makeBridge(s,walnut){
     const a=corners[i],b=corners[i+1],steps=Math.max(1,Math.ceil(a.distanceTo(b)*23));
     for(let k=0;k<steps;k++)outline.push([a.x+(b.x-a.x)*k/steps,a.y+(b.y-a.y)*k/steps]);
   }
+  const flare=.078;
   function reveal(x,y,f){
     const a=2*x/viewerWidth;
     const top=(.163-.277*a*a)*Math.max(0,y-1.6);
-    const spread=.039*f+.152*f*f*f;
+    const spread=flare*f*(.4+.6*f*f);
     return [x*(1+spread),y+top+(y-1.6)*(y>1.6?.187:.508)*f,
       viewerDepth(x)+.014+(.839-.28*a*a+.138*Math.max(0,y-1.6)*(1-.676*a*a))*f];
   }
   function border(u,f){return reveal(...outline[Math.round(u*outline.length)%outline.length],f)}
   // Ease out of the glass, then roll the cheeks into the surround.
   patch(viewer,seal,outline.length,1,(u,v)=>border(u,.018*v));
-  patch(viewer,inner,outline.length,28,(u,v)=>border(u,.018+.982*v));
+  patch(viewer,inner,outline.length,28,(u,v)=>border(u,.018+.982*v)).name='Viewer reveal';
   patch(ceiling,inner,outline.length,9,(u,t)=>{
     const [x,y,z]=border(u,1);
-    const tx=x/2.619,ty=(y-1.5)/1.5;
+    const tx=2*x/(viewerWidth*(1+flare)),ty=(y-1.5)/1.5;
     const scale=1/Math.max(Math.abs(tx),Math.abs(ty));
-    const endX=tx*scale*2.824;
+    const endX=tx*scale*Math.abs(forwardPort[0][0]);
     const top=viewerCrown(endX)+.015;
     const endY=1.5+ty*scale*(ty>0?top-1.5:1.516);
     return [x+(endX-x)*t,y+(endY-y)*t,z+(.916-z)*t*t+.105*t*(1-t)];
@@ -221,7 +222,7 @@ export function makeBridge(s,walnut){
         plane(bank,sign<0?schematic:plaque,0,displayY,.052,.656,displayHeight-.061);
         // Narrow joints flank the ship graphic and plaque, from the
         // local slope of the carpet to the underside of the light strip.
-        for(const x of [-.398,.398]){
+        for(const x of [-displaySeamOffset,displaySeamOffset]){
           const z=g.position.z-x*Math.sin(g.rotation.y);
           const bottom=ramp(z),top=2.486;
           box(g,seam,x,(top+bottom)/2,0,.014,top-bottom,.009,.002).name='Sidewall seam';

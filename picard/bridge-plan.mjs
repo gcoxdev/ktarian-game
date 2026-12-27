@@ -34,6 +34,7 @@ export function wingDepth(outward){
   return (Math.sqrt(B*B-A*C)-B)/A;
 }
 export const bulwark=[[3.96,3.67],[4.209,4.619],[4.39,5.67],[4.46,6.741],[4.426,7.802],[4.38,8.23]];
+export const displaySeamOffset=.398;
 const landing=bulwark.at(-1);
 export const rampStart=bulwark[0][1],railStart=rail.centre+rail.length*Math.cos(rail.sweep);
 const railTipX=rail.width*Math.sin(rail.sweep),rampEnd=bulwark.at(-2)[1];
@@ -137,13 +138,20 @@ export function deckEdge(z){
   const [x,a]=bulwark[i-1],[u,b]=bulwark[i];
   return x+(u-x)*(z-a)/(b-a);
 }
-// The five displays follow equal chords. At each end the angled return
-// joins the last monitor to the doorway, bounding both the hood and desk.
-export const aftArc={radius:7.55,centre:3.708,angle:.321};
+// The front edge follows the lighting and carpet up to the keypad pillars.
+export const aftArc={radius:6.94,centre:3.708,angle:.321};
 export const aftJoints=[-2.5,-1.5,-.5,.5,1.5,2.5];
 export const aftRoles=['SCIENCE I','SCIENCE II','MISSION OPS','ENVIRONMENT','ENGINEERING'];
-export const aftDepth=.61;
+export const aftDepth=.4424;
 const pillar=[2.55,10.168];
+// Fit five equal chords through the centre and the ends of the angled
+// side glass. Keeping the two arcs separate leaves the aisle fixed.
+const returnAngle=.235;
+const endX=pillar[0]-aftDepth*Math.sin(returnAngle);
+const backZ=aftArc.centre+aftArc.radius+aftDepth;
+const rise=backZ-(pillar[1]+aftDepth*Math.cos(returnAngle));
+const backRadius=(endX*endX+rise*rise)/(2*rise);
+const backAngle=Math.asin(endX/backRadius);
 // The posts look down the radius of the aft wall. Each face ends
 // at the corresponding lobby opening and has an inward angled return.
 export function aftJamb(side){
@@ -153,13 +161,12 @@ export function aftJamb(side){
 }
 export function aftSection(bay,depth){
   const {radius,centre,angle}=aftArc;
-  const a=angle*bay/2.5;
-  if(Math.abs(bay)===2.5){
-    const t=depth/aftDepth;
-    return [(1-t)*radius*Math.sin(a)+t*Math.sign(bay)*pillar[0],
-      (1-t)*(centre+radius*Math.cos(a))+t*pillar[1]];
-  }
-  return [(radius-depth)*Math.sin(a),centre+(radius-depth)*Math.cos(a)];
+  const u=bay/2.5,t=depth/aftDepth;
+  const [x,z]=Math.abs(u)===1?[u*pillar[0],pillar[1]]:
+    [radius*Math.sin(angle*u),centre+radius*Math.cos(angle*u)];
+  const a=backAngle*u;
+  return [(1-t)*backRadius*Math.sin(a)+t*x,
+    (1-t)*(backZ-backRadius*(1-Math.cos(a)))+t*z];
 }
 const reverse=points=>points.slice().reverse();
 const aftLimit=reverse(aftJoints).map(bay=>aftSection(bay,aftDepth));
@@ -232,7 +239,9 @@ bridgeViews.push(['Science stations',toOffice(-1.74,aftRise+1.495,9.202),toOffic
   ['Lift lobby',toOffice(-1.72,aftRise+1.53,9.167),toOffice(-4.043,aftRise+1.201,9.518),67],
   ['Head door',toOffice(4.297,aftRise+1.53,9.389),toOffice(headSeam[0],aftRise+1.251,headSeam[1]),72],
   ['Station lights',toOffice(0,1.53,.94),toOffice(0,.58,3.45),71],
-  ['Wing displays',toOffice(1.51,commandY+1.38,7.87),toOffice(1.646,commandY+.69,7.514),62]);
+  ['Wing displays',toOffice(1.51,commandY+1.38,7.87),toOffice(1.646,commandY+.69,7.514),62],
+  ['Viewer beam',toOffice(-2.77,1.53,4.68),toOffice(0,3.49,3.87),79],
+  ['Ceiling layout',toOffice(-.29,.46,5.86),toOffice(-.142,3.5,5.86),121]);
 
 // Enter perpendicular to the doorway, then bend around the port pilot's seat.
 export const crossingTime=9.6;
