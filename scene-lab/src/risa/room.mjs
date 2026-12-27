@@ -1,3 +1,4 @@
+import { makeRisaTable } from './table.mjs';
 import { makeTerrace } from './terrace.mjs';
 import { risaMaterials, tileFloor } from './materials.mjs';
 import { roomPlan } from './settings.mjs';
@@ -90,47 +91,32 @@ export function makeRisaRoom(T) {
     o.rotation.x = -pi/2;
     return o;
   }
+  const exposure=new T.Vector2();
+  const glows=[];
   function halo(g,x,y,z,w,h,opacity,color=0xffb164) {
-    return plane(g,new T.MeshBasicMaterial({map:m.spot,color,blending:T.AdditiveBlending,transparent:true,opacity,depthWrite:false}),x,y,z,w,h);
+    const glow=new T.MeshBasicMaterial({map:m.spot,color,blending:T.AdditiveBlending,transparent:true,depthWrite:false});
+    glows.push({glow,opacity});
+    return plane(g,glow,x,y,z,w,h);
   }
 
   const architecture=group(scene), roof=group(scene), outside=group(scene);
   const warm = new T.MeshBasicMaterial({color:0xfff5e2});
   const bright = new T.MeshBasicMaterial({color:0xfffdf7});
   const diffuser=m.texture(256,256,(c,w,h)=>{
-    c.fillStyle='#fffefa'; c.fillRect(0,0,w,h);
-    for(let i=0;i<35;i++) {
-      c.strokeStyle='rgba(117,96,74,'+(.1*Math.exp(-i/7))+')';
-      c.strokeRect(i,i,w-i*2,h-i*2);
+    // Light scatters across the paper, falling away softly at the frame.
+    c.fillStyle='#f8f9f7'; c.fillRect(0,0,w,h);
+    for(const wash of [c.createLinearGradient(0,0,w,0),c.createLinearGradient(0,0,0,h)]) {
+      for(const [t,alpha] of [[0,.15],[.06,.078],[.18,.026],[.4,0]]) {
+        const tint='rgba(48,51,53,'+alpha+')';
+        wash.addColorStop(t,tint);
+        wash.addColorStop(1-t,tint);
+      }
+      c.fillStyle=wash; c.fillRect(0,0,w,h);
     }
-    m.grain(c,7);
+    m.grain(c,11);
   });
-  const skyLights = new T.MeshBasicMaterial({map:diffuser});
-  const hemi = new T.HemisphereLight(0xf7f9ff,0xc2b9af);
-  const sun = new T.DirectionalLight(0xfffaf4);
-  sun.position.set(-2.6,8,-4.2);
-  sun.castShadow=true;
-  sun.shadow.mapSize.set(1536,1536);
-  Object.assign(sun.shadow.camera,{left:-7,right:7,top:7,bottom:-7,near:.5,far:20});
-  sun.shadow.normalBias=.015;
-  sun.shadow.bias=-.00018;
-  sun.shadow.radius=5;
-  scene.add(hemi,sun);
-  const lightSources=[];
-  function light(x,y,z,color,power,reach,cool=false) {
-    const point=new T.PointLight(color,power,reach,1.7);
-    point.position.set(x,y,z);
-    scene.add(point);
-    lightSources.push({point,power,cool});
-  }
   const {halfWidth:eastWall, depth, wallThickness, rugWidth, footRoll, coverRadius}=roomPlan;
   const eastBedX=eastWall-roomPlan.eastBedInset;
-  light(0,3.94,0,0xfff9f0,10,8);
-  light(1.4-eastWall,2.92,.72,0xffedd9,3.45,4.1);
-  light(eastWall-1.52,3.06,-.81,0xffefdc,2.7,4.2);
-  light(0,2.24,-6.23,0x9eaee7,5,6,true);
-  light(0,2.25,4.97,0xa8c5ff,6,4.5,true);
-  light(eastWall+wallThickness+.72,2.62,0,0xa4bcff,5,5.2,true);
   const floor=plane(architecture,m.floor,0,0,0,2*eastWall,depth);
   const {width, height}=floor.geometry.parameters;
   tileFloor(m.floor.map,width,height,rugWidth/2,eastBedX-footRoll-coverRadius);
@@ -261,8 +247,26 @@ export function makeRisaRoom(T) {
   box(trim,patina,0,sill-plateY+.016,0,.164,.035,.128);
   for(const x of [-.056,.056]) ball(trim,metal,x,sill-plateY+.035,0,.006);
 
-  // End the narrower ceiling grid at the faces of the four full-depth
-  // frames. The central cross divides the light panels above the fan.
+  // The sheets above the fan provide the main light. The bed panels
+  // add diffuse fill, while the panels over the curtains stay unlit.
+  const sheet = new T.MeshBasicMaterial({name:'Ceiling diffuser',map:diffuser});
+  const lining = mat(0xfffdf9,diffuser);
+  const bedSheet = mat(0xfffdf9,diffuser,{name:'Bed diffuser',emissive:0xffffff,emissiveMap:diffuser});
+  const bedRatio = {value:0};
+  const panels=[];
+  // Share a single soft shadow projection from the centre of the bank.
+  // Rays fan out toward the alcoves and taper off below the outer beams.
+  const downlight=new T.SpotLight(0xffffff,1,0,pi*.43,.44,0);
+  downlight.position.set(0,ceilingY-.09,0);
+  downlight.castShadow=true;
+  const projectionCamera=downlight.shadow.camera;
+  projectionCamera.up.set(0,0,-1);
+  Object.assign(projectionCamera,{near:.12,far:ceilingY});
+  projectionCamera.updateProjectionMatrix();
+  downlight.shadow.mapSize.set(1024,1024);
+  downlight.shadow.normalBias=.012;
+  downlight.shadow.radius=4;
+  scene.add(downlight);
   box(roof,plaster,0,ceilingY+.11,0,2*(eastWall+wallThickness),.22,depth+2*wallThickness);
   const beam=(x,z,w,d)=>box(roof,plaster,x,beamBottom+headerHeight/2,z,w,headerHeight,d);
   const panelX=clearX-beamWidth/2, panelZ=clearZ-beamWidth/2;
@@ -270,8 +274,18 @@ export function makeRisaRoom(T) {
   for(const dir of [-1,1]) {
     const z=dir*(clearZ-panelZ/2);
     beam(0,z,beamWidth,panelZ);
-    for(const side of [-1,1])
-      plane(roof,skyLights,side*(clearX-panelX/2),ceilingY-.002,z,panelX,panelZ).rotation.x=pi/2;
+    for(const side of [-1,1]) {
+      const x=side*(clearX-panelX/2), y=ceilingY-.002;
+      plane(roof,sheet,x,y,z,panelX,panelZ).rotation.x=pi/2;
+      // An equal-area disc approximates each broad diffuser.
+      panels.push(new T.Vector4(x,y,z,panelX*panelZ/pi));
+    }
+  }
+  const centralCount=panels.length;
+  function bedPanel(x,z,w,d) {
+    const y=3.596, thickness=.06;
+    box(roof,bedSheet,x,y,z,w,thickness,d);
+    panels.push(new T.Vector4(x,y-thickness/2,z,w*d/pi));
   }
   const westSpan=eastWall-recessX;
   for(const z of [-pillarZ,0,pillarZ]) beam(-recessX-westSpan/2,z,westSpan,beamWidth);
@@ -279,11 +293,11 @@ export function makeRisaRoom(T) {
     beam(.42-eastWall,dir*pillarZ/2,beamWidth,pillarZ-beamWidth);
     for(const x of [-1.14,0,1.14]) beam(x,dir*(terraceZ+4.47)/2,beamWidth,4.47-terraceZ);
     for(const x of [-1.71,-.57,.57,1.71])
-      box(roof,skyLights,x,3.59,dir*(terraceZ+4.47)/2,.87,.045,4.47-terraceZ);
+      box(roof,lining,x,3.59,dir*(terraceZ+4.47)/2,.87,.045,4.47-terraceZ);
     for(const side of [-1,1]) box(roof,plaster,side*1.947,3.338,dir*4.37,.68,.619,.876);
     box(roof,plaster,0,3.472,dir*4.47,3.215,.458,.676);
-    box(roof,skyLights,-(recessX+eastWall-.565)/2,3.596,dir*1.93,eastWall-.565-recessX,.06,1.2);
-    box(roof,skyLights,(recessX+eastWall)/2,3.596,dir*2.158,eastWall-recessX,.06,pillarZ-innerZ-foot);
+    bedPanel(-(recessX+eastWall-.565)/2,dir*1.93,westSpan-.565,1.2);
+    bedPanel((recessX+eastWall)/2,dir*2.158,westSpan,pillarZ-innerZ-foot);
   }
   box(roof,m.shade,(recessX+eastWall)/2,3.635,0,eastWall-recessX,.038,2*recessHalf);
   const enamel=mat(0xf6f4ee,null,{emissive:0x65605c,roughness:.5});
@@ -339,12 +353,8 @@ export function makeRisaRoom(T) {
     for(const s of [-1,1]) box(g,porcelain,s*.231,0,.089,.024,2*halfHeight,.178);
     box(g,warm,0,0,.038,.429,.296,.056);
     box(g,bright,0,.059,.084,.216,.174,.02);
-    for(const s of [-1,1]) halo(g,0,s*.206,.004,.706,.543,s>0?.54:.32,0xffe2b9);
-    halo(g,0,.056,.201,.382,.304,.41,0xffefd3);
-    const lamp=new T.PointLight(0xffe9c9,1,1.98,1.54);
-    lamp.position.set(0,.219,.45);
-    g.add(lamp);
-    lightSources.push({point:lamp,power:.468});
+    for(const s of [-1,1]) halo(g,0,s*.184,.004,.62,.4,s>0?.18:.12,0xffe2b9);
+    halo(g,0,.056,.201,.382,.304,.13,0xffefd3);
   }
   const posts=[];
   const railHeight=2.728, bracketDepth=.118, railMounts=[];
@@ -464,7 +474,7 @@ export function makeRisaRoom(T) {
   for(const side of [-1,1]) {
     hanging(eastDecor,side<0?0:3,side*2.158,1.64,0,.364,1.06);
     const x=side*2.158;
-    halo(eastDecor,x,1.122,0,.827,.827,.58);
+    halo(eastDecor,x,1.122,0,.68,.68,.19);
     box(eastDecor,bright,x,1.122,.034,.213,.213,.044).rotation.z=pi/4;
     for (let i=-1;i<=1;i++) {
       box(eastDecor,bronze,x+.047*i,1.122,.069,.012,.238,.015);
@@ -599,45 +609,6 @@ export function makeRisaRoom(T) {
   const rug=item('Geometric rug',0,.014,.074);
   box(rug,0x574754,0,-.008,0,rugWidth,.014,4.23);
   plane(rug,m.damask,0,0,0,rugWidth,4.23).rotation.x=-pi/2;
-  const table=item('Round table',.165,0,-1.023);
-  shadow(table,0,.021,0,2.389,1.93,.71);
-  cylinder(table,walnut,0,.06,0,.501,.09);
-  for(let j=0;j<8;j++) {
-    const leg=group(table,0,0,0,j*pi/4);
-    tube(leg,teak,.03,[[.36,.06,0],[.422,.235,0],[.371,.41,0]]);
-  }
-  ball(table,bronze,0,.246,0,.186,.178,.186);
-  turned(table,teak,0,0,0,[[0,.407],[.746,.407],[.764,.413],[.786,.43],
-    [.789,.447],[.806,.458],[.816,.475],[.814,.482],[.802,.49]]);
-  cylinder(table,cane,0,.495,0,.803,.022,.803,64);
-  cylinder(table,walnut,0,.508,0,.762,.009,.762,64);
-  cylinder(table,teak,0,.515,0,.737,.016,.737,64);
-  shadow(table,-.335,.525,.114,.568,.562,.55);
-  turned(table,walnut,-.335,.524,.114,[[.091,0],[.1,.016],[.156,.035],[.196,.068],
-    [.22,.106],[.226,.133],[.22,.14],[.214,.137],[.193,.096],[.148,.073],[0,.048]]);
-  mesh(table,new T.TorusGeometry(.224,.004,8,56),bronze,-.335,.651,.114).rotation.x=pi/2;
-  for(let i=0;i<8;i++){
-    const radius=i<6?.114:.051, x=-.334+radius*Math.sin(i*pi/3),z=.111+radius*Math.cos(i*pi/3);
-    const y=i<6?.64:.705;
-    ball(table,[0xe38632,0xeccc68,0xbe4435,0x919241][i%4],x,y,z,.056,.052,.054);
-    cylinder(table,walnut,x,y+.055,z,.003,.019).rotation.z=.38;
-    if(i%2) ball(table,0x495c31,x+.016,y+.05,z,.023,.004,.009).rotation.z=-.35;
-  }
-  for(const [x,z] of [[-.414,-.226],[.517,.134]]) {
-    shadow(table,x,.526,z,.283,.295,.62);
-    turned(table,bronze,x,.524,z,[[.084,0],[.09,.006],[.084,.014],[.038,.026],[.02,.036],
-      [.013,.051],[.012,.105],[.019,.117],[.049,.135],[.072,.156],[.082,.185],[.086,.234],
-      [.081,.268],[.078,.271],[.075,.268],[.078,.224],[.07,.189],[.059,.164],[0,.143]]);
-    cylinder(table,0x70272b,x,.753,z,.078,.003);
-  }
-  shadow(table,-.149,.525,-.401,.276,.276);
-  const glaze=mat(0xefe5cf,m.stucco,{roughness:.21});
-  turned(table,glaze,-.149,.524,-.401,[[.064,0],[.068,.011],[.064,.021],[.09,.061],[.104,.109],
-    [.102,.146],[.092,.177],[.058,.237],[.04,.284],[.036,.335],[.042,.407],[.054,.423],
-    [.052,.43],[.041,.433],[.034,.41],[.029,.343]]);
-  for(const [y,r] of [[.545,.065],[.816,.039],[.935,.046]])
-    mesh(table,new T.TorusGeometry(r,.003,6,32),bronze,-.149,y,-.401).rotation.x=pi/2;
-
   const leafMap=m.texture(128,256,(c,w,h)=>{
     const rib=c.createLinearGradient(0,0,w,0);
     for(const [u,y] of [[0,'#ced9a3'],[.06,'#bed09c'],[.45,'#e3ecc4'],[.5,'#ffffdd'],[.54,'#c6d5ac'],[1,'#f3f5c8']])
@@ -702,8 +673,7 @@ export function makeRisaRoom(T) {
       }
     }
   }
-  shadow(table,.184,.526,-.032,.528,.58);
-  plant(table,.184,.526,-.032,.754);
+  makeRisaTable(T,m,greens,{item,group,mesh,cylinder,ball,tube,patch,turned,shadow,exposure});
   for(const side of [-1,1]) {
     const north=item(side<0?'Northwest plant':'Northeast plant',1.688*side,0,-2.72);
     plant(north,0,0,0,1.108,true,.665);
@@ -826,14 +796,53 @@ export function makeRisaRoom(T) {
   for(const {root} of objects.values()) if(root!==fan) batch(root);
   fan.traverse(o=>o.castShadow=false);
   batch(rotor,false);
-  // Soft contact darkening at the wall/floor and wall/ceiling junctions.
-  // Evaluate in world space so it follows repositioned furniture.
-  const shadeEdges = shader => {
+  // Evaluate the diffusers in world space so the angle of the
+  // light follows furniture as it moves toward the walls.
+  const lightRoom = shader => {
+    shader.uniforms.risaPanels={value:panels};
+    shader.uniforms.risaBedRatio=bedRatio;
+    shader.uniforms.risaLevels={value:exposure};
     shader.vertexShader = 'varying vec3 roomPoint;\n' + shader.vertexShader.replace(
       '#include <project_vertex>', '#include <project_vertex>\nroomPoint = (modelMatrix * vec4(transformed,1.)).xyz;');
-    shader.fragmentShader = 'varying vec3 roomPoint;\n' + shader.fragmentShader.replace(
+    shader.fragmentShader = `
+      varying vec3 roomPoint;
+      uniform vec4 risaPanels[${panels.length}];
+      uniform float risaBedRatio;
+      uniform vec2 risaLevels;
+      float ceilingLight(vec3 n) {
+        float light = 0.;
+        for (int i=0; i<${panels.length}; ++i) {
+          vec3 delta = risaPanels[i].xyz - roomPoint;
+          float radius2 = risaPanels[i].w;
+          // Soften the incidence angle and limit falloff near the sheet.
+          float dist2 = dot(delta,delta);
+          vec3 dir = delta * inversesqrt(dist2 + .55*radius2);
+          float coverage = radius2 / (dist2 + radius2);
+          float power = i < ${centralCount} ? 1. : risaBedRatio;
+          light += power * coverage * max(0.,dir.y) * max(0.,dot(n,dir)+.28*sqrt(coverage));
+        }
+        return light;
+      }
+    ` + shader.fragmentShader.replace('#include <lights_fragment_end>', `
+        vec3 roomNormal = inverseTransformDirection(normal,viewMatrix);
+        vec2 outside = abs(roomPoint.xz) - vec2(${eastWall},${depth/2});
+        float inside = 1.-smoothstep(.0,.22,max(outside.x,outside.y));
+        reflectedLight.directDiffuse *= inside;
+        reflectedLight.directSpecular *= .35*inside;
+        // Diffuse bounce from the plaster fills the undersides. Twilight
+        // illuminates the terrace independently of the interior controls.
+        vec3 interior = vec3(risaLevels.x);
+        vec3 terrace = vec3(.68,.78,1.) * risaLevels.y;
+        vec2 bank = vec2(${clearX},${clearZ});
+        vec2 beyond = max(abs(roomPoint.xz)-bank,vec2(0.));
+        float fill = (1.04 + .35*roomNormal.y)/(1.+.028*dot(beyond,beyond));
+        float diffusion = mix(.72,1.26,smoothstep(.0,${beamBottom},roomPoint.y));
+        float ceiling = diffusion*(fill+4.8*ceilingLight(roomNormal));
+        irradiance += mix(terrace*(.95+.64*roomNormal.y),interior*ceiling,inside);
+        totalEmissiveRadiance *= mix(risaLevels.y,risaLevels.x,inside);
+        #include <lights_fragment_end>`).replace(
       '#include <opaque_fragment>', `
-        float wall = min(abs(${eastWall} - abs(roomPoint.x)),abs(4.6 - abs(roomPoint.z)));
+        float wall = min(abs(outside.x),abs(outside.y));
         float trim = min(abs(roomPoint.y), abs(3.44-roomPoint.y));
         float joint = length(vec2(wall,trim));
         outgoingLight *= (0.60 + 0.40*smoothstep(0.,.58,joint));
@@ -854,10 +863,14 @@ export function makeRisaRoom(T) {
         if (roughness < .55) {
           vec3 eye = normalize(vViewPosition);
           vec3 reflected = inverseTransformDirection(reflect(-eye,normal),viewMatrix);
-          float sheen = pow(1.-max(0.,dot(normal,eye)),3.);
-          float sky = smoothstep(.28,.84,reflected.y);
-          float windowLight = smoothstep(.72,.98,abs(reflected.z));
-          vec3 bounce = vec3(1.,.93,.81)*sky+vec3(.52,.68,1.)*.52*windowLight;
+          float sheen = pow(1.-clamp(dot(normal,eye),0.,1.),3.);
+          float sky = smoothstep(.04,.76,reflected.y);
+          vec2 hit = roomPoint.xz + reflected.xz*(${ceilingY}-roomPoint.y)/max(.04,reflected.y);
+          float sheet = 1.-smoothstep(0.,1.1,length(max(abs(hit)-bank,vec2(0.))));
+          sky *= mix(1.,sheet,inside);
+          // Brushed metal also catches the diffuse horizon at eye level.
+          float horizon = 1.-smoothstep(.0,.52,abs(reflected.y));
+          vec3 bounce = mix(terrace,interior,inside)*(sky+1.6*metalness*horizon);
           outgoingLight += bounce * (.55-roughness) * (.17+.45*metalness+.45*sheen)
             * mix(vec3(1.),diffuse,metalness);
         }
@@ -871,7 +884,7 @@ export function makeRisaRoom(T) {
         }
         #include <opaque_fragment>`);
   };
-  scene.traverse(o=>{ if(o.material?.isMeshStandardMaterial) o.material.onBeforeCompile=shadeEdges; });
+  scene.traverse(o=>{ if(o.material?.isMeshStandardMaterial) o.material.onBeforeCompile=lightRoom; });
   function setVeil(veil) {
     for(const {veil:g,side} of veils) {
       g.visible=veil<100;
@@ -880,7 +893,7 @@ export function makeRisaRoom(T) {
     }
   }
   function apply(settings) {
-    const {veil,lighting,dusk}=settings.room;
+    const {veil,lighting,bedLight,dusk}=settings.room;
     setVeil(veil);
     for(const [name,{root,home,heading}] of objects) {
       const {x,y,z,turn,size}=settings.objects[name];
@@ -890,11 +903,19 @@ export function makeRisaRoom(T) {
     }
     for(const {frame,half,start,end} of frames) spanBetween(frame,half,start,end);
     spanBetween(rail,pillarX,...railMounts);
-    for(const {point,power,cool} of lightSources) point.intensity=power*(cool?dusk:lighting)/100;
-    sun.intensity=1.13*lighting/100;
-    hemi.intensity=.16+.66*lighting/100;
-    sky.material.color.setScalar(dusk/100);
-    skyLights.color.set(0xfcfbf7).multiplyScalar(lighting/100);
+    exposure.set(lighting/100,dusk/100);
+    for(const {glow,opacity} of glows) glow.opacity=opacity*Math.sqrt(exposure.x);
+    downlight.intensity=.64*exposure.x;
+    sky.material.color.setScalar(exposure.y);
+    // Dim the visible sheet more at low power and preserve its texture
+    // even at the top of the lab's lighting range.
+    sheet.color.setScalar(1-Math.exp(-1.9*exposure.x**1.5));
+    // The side sheets also reflect the room. Their emission shares the
+    // room exposure in lightRoom, even when adjusting the ratio live.
+    bedRatio.value=bedLight/100;
+    bedSheet.emissiveIntensity=.62*bedRatio.value;
+    warm.color.set(0xfff5e2).multiplyScalar(exposure.x);
+    bright.color.set(0xfffdf7).multiplyScalar(1.18*exposure.x);
   }
   const bounds=new T.Sphere(), frustum=new T.Frustum(), projection=new T.Matrix4();
   function tick(dt,rpm,camera) {

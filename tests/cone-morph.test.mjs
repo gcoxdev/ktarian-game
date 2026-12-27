@@ -4,12 +4,46 @@ import { readFile } from 'node:fs/promises';
 import { runInNewContext } from 'node:vm';
 import { bindConeMorph, coneMorphWeight, coneSceneShade, createRimSampler, nextConeType } from '../scene-lab/src/cones/cone-morph.mjs';
 import { coneSpawnDuration } from '../scene-lab/src/cones/cone-motion.mjs';
+import { buildConeWalls, coneSegments } from '../scene-lab/src/cones/cone-wall.mjs';
 
 // Exercise the same vector math as the offline HTML without a WebGL context.
 const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
 const script = html.match(/<!-- BEGIN embedded Three.js -->\s*<script>([\s\S]+?)<\/script>/)[1];
 const T = runInNewContext(script + '\nTHREE');
 const vector = (...args) => new T.Vector3(...args);
+
+test('cone walls share fixed topology but keep shape buffers independent and match Three.js normals', () => {
+  const profile = {
+    curvePoint: v => ({x:0, y:2.5*v, z:0, dx:0, dy:1, dz:0}),
+    bentCurvePoint: v => ({x:v*v, y:2.5*v, z:0, dx:2*v, dy:2.5, dz:0}),
+    orientationAt: (_,p) => new T.Quaternion().setFromUnitVectors(
+      vector(0,0,1), vector(p.dx,p.dy,p.dz).normalize()),
+    radiusAt: v => .12 + .88*v**3, closedRadiusAt: v => .07 + v*.2,
+    closedYAt: (_,y) => y, mouthRadius:1, wallThickness:.02, segment2End:.7
+  };
+  const walls = buildConeWalls(T, profile);
+  const other = buildConeWalls(T, profile);
+  for (const [i, wall] of walls.entries()) {
+    assert.equal(wall.index.array, other[i].index.array);
+    assert.equal(wall.attributes.uv.array, other[i].attributes.uv.array);
+    assert.notEqual(wall.attributes.position.array, other[i].attributes.position.array);
+    for (const [position,normal] of [['position','normal'], ['bentPosition','bentNormal']]) {
+      const reference = new T.BufferGeometry();
+      reference.setIndex(wall.index);
+      reference.setAttribute('position', wall.attributes[position]);
+      reference.computeVertexNormals();
+      assert.ok(wall.attributes[normal].array.every((v,k) => v === reference.attributes.normal.array[k]));
+    }
+  }
+  const [outside, throat] = walls;
+  const stride = coneSegments + 1;
+  for (const name of ['position','bentPosition','finish']) {
+    const a = outside.attributes[name], b = throat.attributes[name];
+    const n = stride * a.itemSize;
+    assert.deepEqual(a.array.slice(-n), b.array.slice(0,n), 'lip joins at ' + name);
+  }
+  assert.ok(Math.abs(throat.attributes.finish.getX(stride) - .98) < 1e-6);
+});
 
 test('gameplay selects a new type without repeating the last two when possible', () => {
   assert.equal(nextConeType(1,0,null),0);

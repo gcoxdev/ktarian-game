@@ -90,35 +90,19 @@ export function makeTerrace(T,m,outside,{group,item,mesh,box,plane,ball,cylinder
 
   const canopy=item('Terrace parasol',-.956,0,-6.112);
   const frame=mat(0x514541,null,{roughness:.39,metalness:.35});
-  const seam=mat(0x797082,m.weave);
-  const canvas=[0x34304c,0x393752].map(color=>mat(color,m.weave,{side:T.DoubleSide}));
-  const panels=10, sector=tau/panels;
+  const canvas=mat(0x28253c,m.weave,{side:T.DoubleSide});
   cylinder(canopy,frame,0,1.326,0,.022,2.652);
   for(const y of [.856,1.82,2.585]) cylinder(canopy,bronze,0,y,0,.046,.061);
   turned(canopy,frame,0,0,0,[[.32,0],[.319,.03],[.29,.055],[.075,.09],[.05,.15],[.05,.24],[.02,.25]]);
-  // Each fabric gore is tensioned between curved ribs. Both its sag and
-  // the concave perimeter go to zero on the sewn radial edges.
-  function cloth(u,v) {
-    const a=sector*u, slack=Math.sin(pi*u);
-    const r=(.038+v*1.234)*(1-.052*slack*v);
-    const y=2.624-.402*v-.174*v*v-.061*slack*Math.sin(v*2.47);
-    return [r*Math.cos(a),y,r*Math.sin(a)];
-  }
-  for(let j=0;j<panels;j++) {
-    const panel=group(canopy,0,0,0,j*sector+.07);
-    const fabric=canvas[j%2];
-    patch(panel,fabric,14,18,cloth);
-    const edge=(u,v)=>{
-      const [x,y,z]=cloth(u,1);
-      return [x,y-(.073+.032*Math.sin(pi*u))*v,z];
-    };
-    patch(panel,fabric,20,3,edge);
-    tube(panel,seam,.005,Array.from({length:11},(_,i)=>edge(i/10,1)));
-    const rib=Array.from({length:9},(_,i)=>cloth(0,i/8));
-    tube(panel,seam,.005,rib);
-    tube(panel,frame,.012,rib.map(([x,y,z])=>[x,y-.016,z]));
-    tube(panel,frame,.009,[[.018,1.833,0],[.266,2.054,0],[rib[4][0],rib[4][1]-.016,0]]);
-    ball(panel,bronze,...rib[8],.016);
+  // One taut, straight-sided canopy with a level rolled hem. Keep the thin
+  // stretchers entirely underneath it so the skyline stays unbroken.
+  const shade=new T.CylinderGeometry(.039,1.265,.623,96,1,true);
+  mesh(canopy,shade,canvas,0,2.3085,0);
+  mesh(canopy,new T.TorusGeometry(1.265,.013,8,96),canvas,0,1.997,0).rotation.x=pi/2;
+  for(let i=0;i<8;i++) {
+    const support=group(canopy,0,0,0,i*tau/8);
+    tube(support,frame,.008,[[.028,2.601,0],[.63,2.302,0],[1.255,1.987,0]],2);
+    tube(support,frame,.007,[[.023,1.838,0],[.33,2.07,0],[.63,2.302,0]],2);
   }
   turned(canopy,bronze,0,2.598,0,[[.095,0],[.084,.021],[.035,.046],[.03,.084],[0,.101]]);
   cylinder(canopy,frame,0,.767,0,.112,.082,.25);

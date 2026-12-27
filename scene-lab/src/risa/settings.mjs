@@ -21,11 +21,14 @@ export const roomViews = {
   'Terrace steps': [.015, 1.576, -1.987, 0, -6, 72],
   'Pillar plant': [.304, 1.367, 3.483, 53, -6, 59],
   'East dividers': [roomPlan.halfWidth-1.28, 2.08, -.94, 162, 15, 56],
-  'Pillar frames': [1.36-roomPlan.halfWidth, 1.02, 0, 90, 8, 39]
+  'Pillar frames': [1.36-roomPlan.halfWidth, 1.02, 0, 90, 8, 39],
+  'Round table': [.165, 1.1, 1.04, 0, -14, 36],
+  'Terrace parasol': [.03, 1.52, -2.1, -10, 4, 47]
 };
 export const roomControls = {
   veil: ['Veil opening', 0, 100, 1, 100, '%'],
-  lighting: ['Interior light', 10, 160, 1, 60, '%'],
+  lighting: ['Interior light', 10, 160, 1, 70, '%'],
+  bedLight: ['Bed panels', 0, 100, 1, 70, '% of center'],
   dusk: ['Twilight', 0, 160, 1, 60, '%'],
   fan: ['Ceiling fan', 0, 100, 1, 90, ' rpm']
 };

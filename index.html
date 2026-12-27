@@ -2311,6 +2311,125 @@
       return .5 - .5 * Math.cos(Math.PI * time / shadeTravelSeconds);
     }
 
+    // cone-wall.mjs
+    // The topology is the same for every profile, even during a swallow.
+    // Share the read-only arrays, but give each mesh its own disposable attributes.
+    export const coneSegments = 64;
+    const coneRings = 80;
+    const coneCircle = Array.from({ length: coneSegments + 1 }, (_, i) => {
+      const angle = i / coneSegments * Math.PI * 2;
+      return [Math.cos(angle), Math.sin(angle)];
+    });
+
+    function coneGrid(inner) {
+      const stride = coneSegments + 1;
+      const rows = coneRings + (inner ? 2 : 1);
+      const uv = new Float32Array(rows * stride * 2);
+      const index = new Uint16Array((rows - 1) * coneSegments * 6);
+      const heights = [];
+      let n = 0;
+      for (let j = 0; j < rows; j++) {
+        // The throat turns over at the lip, then descends almost to the base.
+        const t = Math.max(0, j - 1) / coneRings;
+        const v = inner ? (1 - t) + .025 * t : j / coneRings;
+        heights.push(v);
+        for (let i = 0; i < stride; i++) {
+          const a = j * stride + i, b = a + stride;
+          uv[a * 2] = i / coneSegments;
+          uv[a * 2 + 1] = v;
+          if (i === coneSegments || j === rows - 1) continue;
+          index[n++] = a; index[n++] = b; index[n++] = a + 1;
+          index[n++] = b; index[n++] = b + 1; index[n++] = a + 1;
+        }
+      }
+      return { heights, uv, index };
+    }
+
+    const coneGrids = [coneGrid(false), coneGrid(true)];
+
+    // Area-weighted normals for the contiguous, indexed XYZ buffers. Accumulate
+    // directly in the output to avoid reading and writing six vectors per face.
+    function wallNormals(position, index) {
+      const normals = new Float32Array(position.length);
+      for (let i = 0; i < index.length; i += 3) {
+        const a = index[i] * 3, b = index[i + 1] * 3, c = index[i + 2] * 3;
+        const ax = position[a] - position[b], cx = position[c] - position[b];
+        const ay = position[a + 1] - position[b + 1], cy = position[c + 1] - position[b + 1];
+        const az = position[a + 2] - position[b + 2], cz = position[c + 2] - position[b + 2];
+        const x = cy * az - cz * ay, y = cz * ax - cx * az, z = cx * ay - cy * ax;
+        normals[a] += x; normals[a + 1] += y; normals[a + 2] += z;
+        normals[b] += x; normals[b + 1] += y; normals[b + 2] += z;
+        normals[c] += x; normals[c + 1] += y; normals[c + 2] += z;
+      }
+      for (let i = 0; i < normals.length; i += 3) {
+        const x = normals[i], y = normals[i + 1], z = normals[i + 2];
+        const scale = 1 / (Math.sqrt(x*x + y*y + z*z) || 1);
+        normals[i] *= scale; normals[i + 1] *= scale; normals[i + 2] *= scale;
+      }
+      return normals;
+    }
+
+    export function buildConeWalls(T, { curvePoint, bentCurvePoint, orientationAt, radiusAt,
+      closedRadiusAt, closedYAt, mouthRadius, wallThickness, segment2End }) {
+      const point = new T.Vector3(), offset = new T.Vector3();
+      const end = curvePoint(1), bentEnd = bentCurvePoint(1);
+      const normal = new T.Vector3(end.dx, end.dy, end.dz).normalize();
+      const bentNormal = new T.Vector3(0, 0, 1).applyQuaternion(orientationAt(1, bentEnd)).normalize();
+
+      function writeRing(positions, centers, start, v, radius, center, plane, direction) {
+        const rotation = orientationAt(v, center);
+        let k = start;
+        for (let i = 0; i <= coneSegments; i++, k += 3) {
+          const xy = coneCircle[i];
+          point.set(xy[0] * radius, xy[1] * radius, 0).applyQuaternion(rotation).add(center);
+          if (v >= segment2End) {
+            const excess = offset.subVectors(point, plane).dot(direction);
+            if (excess > 0) point.addScaledVector(direction, -excess);
+          }
+          point.toArray(positions, k);
+          centers[k] = center.x;
+          centers[k + 1] = center.y;
+          centers[k + 2] = center.z;
+        }
+      }
+
+      return coneGrids.map(({ heights, uv, index }, inner) => {
+        const count = uv.length / 2;
+        const position = new Float32Array(3 * count), center = new Float32Array(3 * count);
+        const bent = new Float32Array(3 * count), bentCenter = new Float32Array(3 * count);
+        const finish = new Float32Array(4 * count);
+        for (let j = 0; j < heights.length; j++) {
+          const v = heights[j], curve = curvePoint(v);
+          const inset = inner && j > 0 ? wallThickness : 0;
+          const radius = inset ? Math.max(.004, radiusAt(v) - inset) : radiusAt(v);
+          const start = j * (coneSegments + 1);
+          writeRing(position, center, start * 3, v, radius, curve, end, normal);
+          writeRing(bent, bentCenter, start * 3, v, radius, bentCurvePoint(v), bentEnd, bentNormal);
+          const y = closedYAt(v, curve.y);
+          const closed = inset ? Math.max(.006, closedRadiusAt(v) - inset) : closedRadiusAt(v);
+          const flare = mouthRadius * flaredRadius(v) - inset;
+          for (let i = 0; i <= coneSegments; i++) {
+            const k = (start + i) * 4;
+            finish[k] = radius;
+            finish[k + 1] = y;
+            finish[k + 2] = closed;
+            finish[k + 3] = flare;
+          }
+        }
+        const wall = new T.BufferGeometry();
+        wall.setIndex(new T.BufferAttribute(index, 1));
+        wall.setAttribute('uv', new T.BufferAttribute(uv, 2));
+        wall.setAttribute('finish', new T.BufferAttribute(finish, 4));
+        wall.setAttribute('centerPosition', new T.BufferAttribute(center, 3));
+        wall.setAttribute('bentCenterPosition', new T.BufferAttribute(bentCenter, 3));
+        wall.setAttribute('position', new T.BufferAttribute(position, 3));
+        wall.setAttribute('bentPosition', new T.BufferAttribute(bent, 3));
+        wall.setAttribute('normal', new T.BufferAttribute(wallNormals(position, index), 3));
+        wall.setAttribute('bentNormal', new T.BufferAttribute(wallNormals(bent, index), 3));
+        return wall;
+      });
+    }
+
     // cone-surface.mjs
     // Both sides use the same longitudinal coordinate, including the two rows
     // that turn the shell over at the mouth. Offset and lighting meet at the lip.
@@ -3248,11 +3367,14 @@
       'Terrace steps': [.015, 1.576, -1.987, 0, -6, 72],
       'Pillar plant': [.304, 1.367, 3.483, 53, -6, 59],
       'East dividers': [roomPlan.halfWidth-1.28, 2.08, -.94, 162, 15, 56],
-      'Pillar frames': [1.36-roomPlan.halfWidth, 1.02, 0, 90, 8, 39]
+      'Pillar frames': [1.36-roomPlan.halfWidth, 1.02, 0, 90, 8, 39],
+      'Round table': [.165, 1.1, 1.04, 0, -14, 36],
+      'Terrace parasol': [.03, 1.52, -2.1, -10, 4, 47]
     };
     export const roomControls = {
       veil: ['Veil opening', 0, 100, 1, 100, '%'],
-      lighting: ['Interior light', 10, 160, 1, 60, '%'],
+      lighting: ['Interior light', 10, 160, 1, 70, '%'],
+      bedLight: ['Bed panels', 0, 100, 1, 70, '% of center'],
       dusk: ['Twilight', 0, 160, 1, 60, '%'],
       fan: ['Ceiling fan', 0, 100, 1, 90, ' rpm']
     };
@@ -3640,7 +3762,7 @@
       });
       return {
         mat, texture, grain, random, spot, footprint, stucco, weave,
-        plaster:mat(0xe4cfb0,stucco,{bumpMap:stucco,bumpScale:.0016}), ivory:mat(0xffebc9,stucco), shade:mat(0xb09678,stucco),
+        plaster:mat(0xeee3d3,stucco,{bumpMap:stucco,bumpScale:.0016}), ivory:mat(0xfff5e3,stucco), shade:mat(0xbcae9e,stucco),
         portalWood:mat(0xffffff,portalGrain), walnut:mat(0x80604b,wood,{roughness:.53}),
         teak:mat(0xb28b66,wood,{roughness:.48}), cane:mat(0xd7be8c,wood),
         bronze:mat(0xd5a774,null,{roughness:.29, metalness:.53}),
@@ -3741,35 +3863,19 @@
 
       const canopy=item('Terrace parasol',-.956,0,-6.112);
       const frame=mat(0x514541,null,{roughness:.39,metalness:.35});
-      const seam=mat(0x797082,m.weave);
-      const canvas=[0x34304c,0x393752].map(color=>mat(color,m.weave,{side:T.DoubleSide}));
-      const panels=10, sector=tau/panels;
+      const canvas=mat(0x28253c,m.weave,{side:T.DoubleSide});
       cylinder(canopy,frame,0,1.326,0,.022,2.652);
       for(const y of [.856,1.82,2.585]) cylinder(canopy,bronze,0,y,0,.046,.061);
       turned(canopy,frame,0,0,0,[[.32,0],[.319,.03],[.29,.055],[.075,.09],[.05,.15],[.05,.24],[.02,.25]]);
-      // Each fabric gore is tensioned between curved ribs. Both its sag and
-      // the concave perimeter go to zero on the sewn radial edges.
-      function cloth(u,v) {
-        const a=sector*u, slack=Math.sin(pi*u);
-        const r=(.038+v*1.234)*(1-.052*slack*v);
-        const y=2.624-.402*v-.174*v*v-.061*slack*Math.sin(v*2.47);
-        return [r*Math.cos(a),y,r*Math.sin(a)];
-      }
-      for(let j=0;j<panels;j++) {
-        const panel=group(canopy,0,0,0,j*sector+.07);
-        const fabric=canvas[j%2];
-        patch(panel,fabric,14,18,cloth);
-        const edge=(u,v)=>{
-          const [x,y,z]=cloth(u,1);
-          return [x,y-(.073+.032*Math.sin(pi*u))*v,z];
-        };
-        patch(panel,fabric,20,3,edge);
-        tube(panel,seam,.005,Array.from({length:11},(_,i)=>edge(i/10,1)));
-        const rib=Array.from({length:9},(_,i)=>cloth(0,i/8));
-        tube(panel,seam,.005,rib);
-        tube(panel,frame,.012,rib.map(([x,y,z])=>[x,y-.016,z]));
-        tube(panel,frame,.009,[[.018,1.833,0],[.266,2.054,0],[rib[4][0],rib[4][1]-.016,0]]);
-        ball(panel,bronze,...rib[8],.016);
+      // One taut, straight-sided canopy with a level rolled hem. Keep the thin
+      // stretchers entirely underneath it so the skyline stays unbroken.
+      const shade=new T.CylinderGeometry(.039,1.265,.623,96,1,true);
+      mesh(canopy,shade,canvas,0,2.3085,0);
+      mesh(canopy,new T.TorusGeometry(1.265,.013,8,96),canvas,0,1.997,0).rotation.x=pi/2;
+      for(let i=0;i<8;i++) {
+        const support=group(canopy,0,0,0,i*tau/8);
+        tube(support,frame,.008,[[.028,2.601,0],[.63,2.302,0],[1.255,1.987,0]],2);
+        tube(support,frame,.007,[[.023,1.838,0],[.33,2.07,0],[.63,2.302,0]],2);
       }
       turned(canopy,bronze,0,2.598,0,[[.095,0],[.084,.021],[.035,.046],[.03,.084],[0,.101]]);
       cylinder(canopy,frame,0,.767,0,.112,.082,.25);
@@ -3891,6 +3997,157 @@
       return sky;
     }
 
+    // table.mjs
+    // The whole arrangement moves with the original table in saved room layouts.
+    // Local +X is right in the opening shot, +Z is the near edge.
+    export function makeRisaTable(T,m,greens,{item,group,mesh,cylinder,ball,tube,patch,turned,shadow,exposure}) {
+      const {mat,teak,walnut,cane,bronze,stucco,random}=m;
+      const table=item('Round table',.165,0,-1.023);
+      const pi=Math.PI;
+      const dark=mat(0x583229,walnut.map,{roughness:.42});
+      const sand=mat(0xdfc5a0,stucco,{roughness:.48});
+      const stone=mat(0x41383a,stucco,{roughness:.39});
+      function ring(g,material,r,y,width) {
+        mesh(g,new T.TorusGeometry(r,width,8,64),material,0,y,0).rotation.x=pi/2;
+      }
+      shadow(table,0,.021,0,2.389,1.93,.71);
+      turned(table,dark,0,0,0,[[0,.015],[.458,.015],[.48,.021],[.493,.038],[.486,.055],[.457,.069],[0,.069]]);
+      ring(table,walnut,.465,.062,.008);
+      for(let j=0;j<8;j++) {
+        const leg=group(table,0,0,0,j*pi/4);
+        tube(leg,walnut,.025,[[.364,.057,0],[.411,.175,0],[.449,.417,0]]);
+        cylinder(leg,bronze,.37,.077,0,.031,.023);
+      }
+      ball(table,sand,0,.24,0,.175,.174,.175);
+      turned(table,teak,0,0,0,[[0,.405],[.747,.405],[.774,.419],[.803,.444],[.811,.461],[.81,.471],
+        [.797,.482],[.755,.484],[.731,.477],[0,.477]]);
+      ring(table,cane,.799,.467,.014);
+      ring(table,walnut,.754,.483,.009);
+      cylinder(table,cane,0,.484,0,.741,.014,.741,80);
+      const top=group(table,0,.491,0);
+
+      // A low, rolled stoneware planter with pebbles visible between the leaves.
+      const bowl=group(top,.083,0,-.123);
+      shadow(bowl,0,.001,0,1.21,1.2,.91);
+      turned(bowl,sand,0,0,0,[[0,0],[.292,0],[.331,.008],[.365,.028],[.376,.046],
+        [.377,.076],[.37,.091],[.354,.101],[.331,.098],[.318,.088],[.308,.052],[0,.052]]);
+      cylinder(bowl,stone,0,.067,0,.317,.035);
+      const pebbles=[stone,mat(0x544443,stucco,{roughness:.49}),mat(0x29242a,stucco,{roughness:.43})];
+      for(let i=0;i<46;i++) {
+        const a=i*2.4, r=.281*Math.sqrt((i+.5)/46);
+        const pebble=ball(bowl,pebbles[i%3],r*Math.cos(a),.112-.083*r,r*Math.sin(a),
+          .038+.016*random(),.021+.014*random(),.031+.019*random());
+        pebble.rotation.set(random()*.5,a*3,random()*.46);
+      }
+      // A low rosette. The outer leaves arch over the rim while the new growth
+      // stands up in the middle. Fold each blade along its midrib.
+      const blades=greens.map(leaf=>{
+        const blade=leaf.clone();
+        blade.color.lerp(new T.Color(0xa6ac5a),.31);
+        blade.emissive.set(0x18200c);
+        return blade;
+      });
+      for(let i=0;i<30;i++) {
+        const t=i/29, a=i*2.4+random()*.32;
+        const branch=group(bowl,0,.105,0,a);
+        const reach=.09+.39*t+random()*.074;
+        const rise=.33-.39*t+random()*.075;
+        const width=.027+.044*t, twist=(random()-.5)*1.5;
+        patch(branch,blades[i%blades.length],6,16,(u,v)=>{
+          const w=width*Math.sin(pi*v)**.65, side=(2*u-1)*w;
+          return [.016+reach*v, rise*v+.67*t*v*(1-v)+.41*Math.abs(side)+side*Math.sin(twist*v),
+            side*Math.cos(twist*v)+.048*twist*Math.sin(v*pi)];
+        });
+      }
+
+      // A narrow-necked glass bottle on a raised wooden saucer.
+      const saucer=group(top,-.53,0,.08);
+      shadow(saucer,0,.002,0,.712,.71,.81);
+      turned(saucer,dark,0,0,0,[[0,0],[.144,0],[.158,.015],[.16,.038],[.194,.05],
+        [.254,.081],[.273,.103],[.271,.111],[.258,.115],[.202,.093],[.146,.081],[0,.081]]);
+      ring(saucer,walnut,.26,.108,.006);
+      cylinder(saucer,teak,0,.091,0,.102,.02,.084);
+      // Reflect the diffuser edges without a second pass over the room.
+      const glass=new T.ShaderMaterial({
+        transparent:true,depthWrite:false,
+        uniforms:{risaLevels:{value:exposure}},
+        vertexShader:`
+          varying vec3 eye, surface;
+          void main() {
+            vec4 p = modelViewMatrix * vec4(position,1.);
+            surface = normalMatrix * normal;
+            eye = -p.xyz;
+            gl_Position = projectionMatrix * p;
+          }`,
+        fragmentShader:`
+          varying vec3 eye, surface;
+          uniform vec2 risaLevels;
+          void main() {
+            vec3 n = normalize(surface), v = normalize(eye);
+            float edge = pow(1.-clamp(dot(n,v),0.,1.),2.5);
+            vec3 r = reflect(-v,n) * mat3(viewMatrix);
+            float streak = 1.-smoothstep(.01,.13,abs(abs(r.x)-.65));
+            streak *= .34+.66*smoothstep(-.15,.85,r.y);
+            vec3 reflection = (vec3(.75,.82,.86)+.82*streak)*risaLevels.x;
+            gl_FragColor = vec4(reflection, .115+.46*edge+.42*streak);
+            #include <tonemapping_fragment>
+            #include <colorspace_fragment>
+          }`
+      });
+      const edge=mat(0xe9e2d4,null,{transparent:true,opacity:.59,roughness:.11,depthWrite:false});
+      turned(saucer,glass,0,.101,0,[[0,0],[.054,0],[.063,.003],[.068,.012],[.069,.034],
+        [.068,.129],[.066,.151],[.061,.173],[.049,.197],[.035,.22],[.03,.235],
+        [.029,.251],[.029,.309],[.035,.316],[.035,.324],[.032,.328],[.026,.328],
+        [.025,.322],[.025,.249],[.027,.232],[.031,.218],[.046,.195],[.057,.17],
+        [.063,.146],[.064,.025],[.058,.019],[0,.018]]);
+      ring(saucer,edge,.031,.427,.0036);
+      ring(saucer,edge,.066,.114,.003);
+
+      // Small floral offering near the camera.
+      const dish=group(top,-.012,0,.475);
+      dish.scale.z=.66;
+      shadow(dish,0,.001,0,.63,.62,.73);
+      turned(dish,walnut,0,0,0,[[0,0],[.144,0],[.212,.023],[.238,.04],[.229,.048],[.177,.029],[0,.016]]);
+      ring(dish,bronze,.23,.043,.005);
+      for(const [x,z,s] of [[-.127,.02,.68],[.109,-.044,.86],[-.024,.018,1]]) {
+        const flower=group(dish,x,.028,z,x*5);
+        flower.scale.set(s,s,s*1.3);
+        for(let i=0;i<5;i++) {
+          const petal=group(flower,0,0,0,i*2*pi/5);
+          ball(petal,0xffebbd,.043,.021,0,.048,.012,.025).rotation.z=.35;
+        }
+        ball(flower,0xefad45,0,.018,0,.027,.022,.027);
+      }
+
+      // A carved horga'hn with an open diamond pedestal and paired temple pegs.
+      const idol=group(top,.572,0,.15,-.45);
+      idol.scale.setScalar(1.08);
+      shadow(idol,0,.001,0,.26,.26,.76);
+      const relief=mat(0xa5704c,walnut.map,{roughness:.56});
+      turned(idol,dark,0,0,0,[[0,0],[.053,0],[.057,.007],[.038,.033],[.039,.041],[.031,.048],[0,.048]]);
+      ring(idol,relief,.036,.039,.003);
+      for(const side of [-1,1]) {
+        const limb=group(idol,0,0,0,side<0?pi:0);
+        tube(limb,dark,.014,[[.012,.041,0],[.041,.079,0],[.045,.09,0],[.016,.119,0],[.009,.15,0]]);
+        tube(limb,dark,.011,[[0,.157,0],[.04,.155,0],[.043,.13,0]]);
+        for(const [y,slope] of [[.238,0],[.194,.31]])
+          cylinder(limb,dark,.054,y,0,.009,.047,.011,12).rotation.z=pi/2+slope;
+      }
+      const head=group(idol,0,.148,0);
+      head.scale.z=.84;
+      const carving=mat(0x714332,walnut.map,{roughness:.61,bumpMap:walnut.map,bumpScale:.001});
+      turned(head,carving,0,0,0,[[0,0],[.026,.009],[.04,.026],[.05,.061],[.051,.096],
+        [.049,.129],[.041,.154],[.03,.168],[0,.17]]);
+      for(const y of [.091,.1,.11]) ring(head,relief,.05,y,.0024);
+      for(const s of [-1,1]) {
+        const eye=group(head,.022*s,.064,.045,.45*s);
+        ball(eye,0x32191a,0,0,0,.016,.009,.002).rotation.z=.52*s;
+        tube(eye,relief,.0028,[[-s*.016,.002,0],[0,.013,.001],[s*.014,.012,0]],7);
+      }
+      ball(head,relief,0,.069,.049,.005,.023,.005);
+      return table;
+    }
+
     // room.mjs
     export const openingVeilZ=2.94;
     const foot=.3048;
@@ -3980,47 +4237,32 @@
         o.rotation.x = -pi/2;
         return o;
       }
+      const exposure=new T.Vector2();
+      const glows=[];
       function halo(g,x,y,z,w,h,opacity,color=0xffb164) {
-        return plane(g,new T.MeshBasicMaterial({map:m.spot,color,blending:T.AdditiveBlending,transparent:true,opacity,depthWrite:false}),x,y,z,w,h);
+        const glow=new T.MeshBasicMaterial({map:m.spot,color,blending:T.AdditiveBlending,transparent:true,depthWrite:false});
+        glows.push({glow,opacity});
+        return plane(g,glow,x,y,z,w,h);
       }
 
       const architecture=group(scene), roof=group(scene), outside=group(scene);
       const warm = new T.MeshBasicMaterial({color:0xfff5e2});
       const bright = new T.MeshBasicMaterial({color:0xfffdf7});
       const diffuser=m.texture(256,256,(c,w,h)=>{
-        c.fillStyle='#fffefa'; c.fillRect(0,0,w,h);
-        for(let i=0;i<35;i++) {
-          c.strokeStyle='rgba(117,96,74,'+(.1*Math.exp(-i/7))+')';
-          c.strokeRect(i,i,w-i*2,h-i*2);
+        // Light scatters across the paper, falling away softly at the frame.
+        c.fillStyle='#f8f9f7'; c.fillRect(0,0,w,h);
+        for(const wash of [c.createLinearGradient(0,0,w,0),c.createLinearGradient(0,0,0,h)]) {
+          for(const [t,alpha] of [[0,.15],[.06,.078],[.18,.026],[.4,0]]) {
+            const tint='rgba(48,51,53,'+alpha+')';
+            wash.addColorStop(t,tint);
+            wash.addColorStop(1-t,tint);
+          }
+          c.fillStyle=wash; c.fillRect(0,0,w,h);
         }
-        m.grain(c,7);
+        m.grain(c,11);
       });
-      const skyLights = new T.MeshBasicMaterial({map:diffuser});
-      const hemi = new T.HemisphereLight(0xf7f9ff,0xc2b9af);
-      const sun = new T.DirectionalLight(0xfffaf4);
-      sun.position.set(-2.6,8,-4.2);
-      sun.castShadow=true;
-      sun.shadow.mapSize.set(1536,1536);
-      Object.assign(sun.shadow.camera,{left:-7,right:7,top:7,bottom:-7,near:.5,far:20});
-      sun.shadow.normalBias=.015;
-      sun.shadow.bias=-.00018;
-      sun.shadow.radius=5;
-      scene.add(hemi,sun);
-      const lightSources=[];
-      function light(x,y,z,color,power,reach,cool=false) {
-        const point=new T.PointLight(color,power,reach,1.7);
-        point.position.set(x,y,z);
-        scene.add(point);
-        lightSources.push({point,power,cool});
-      }
       const {halfWidth:eastWall, depth, wallThickness, rugWidth, footRoll, coverRadius}=roomPlan;
       const eastBedX=eastWall-roomPlan.eastBedInset;
-      light(0,3.94,0,0xfff9f0,10,8);
-      light(1.4-eastWall,2.92,.72,0xffedd9,3.45,4.1);
-      light(eastWall-1.52,3.06,-.81,0xffefdc,2.7,4.2);
-      light(0,2.24,-6.23,0x9eaee7,5,6,true);
-      light(0,2.25,4.97,0xa8c5ff,6,4.5,true);
-      light(eastWall+wallThickness+.72,2.62,0,0xa4bcff,5,5.2,true);
       const floor=plane(architecture,m.floor,0,0,0,2*eastWall,depth);
       const {width, height}=floor.geometry.parameters;
       tileFloor(m.floor.map,width,height,rugWidth/2,eastBedX-footRoll-coverRadius);
@@ -4151,8 +4393,26 @@
       box(trim,patina,0,sill-plateY+.016,0,.164,.035,.128);
       for(const x of [-.056,.056]) ball(trim,metal,x,sill-plateY+.035,0,.006);
 
-      // End the narrower ceiling grid at the faces of the four full-depth
-      // frames. The central cross divides the light panels above the fan.
+      // The sheets above the fan provide the main light. The bed panels
+      // add diffuse fill, while the panels over the curtains stay unlit.
+      const sheet = new T.MeshBasicMaterial({name:'Ceiling diffuser',map:diffuser});
+      const lining = mat(0xfffdf9,diffuser);
+      const bedSheet = mat(0xfffdf9,diffuser,{name:'Bed diffuser',emissive:0xffffff,emissiveMap:diffuser});
+      const bedRatio = {value:0};
+      const panels=[];
+      // Share a single soft shadow projection from the centre of the bank.
+      // Rays fan out toward the alcoves and taper off below the outer beams.
+      const downlight=new T.SpotLight(0xffffff,1,0,pi*.43,.44,0);
+      downlight.position.set(0,ceilingY-.09,0);
+      downlight.castShadow=true;
+      const projectionCamera=downlight.shadow.camera;
+      projectionCamera.up.set(0,0,-1);
+      Object.assign(projectionCamera,{near:.12,far:ceilingY});
+      projectionCamera.updateProjectionMatrix();
+      downlight.shadow.mapSize.set(1024,1024);
+      downlight.shadow.normalBias=.012;
+      downlight.shadow.radius=4;
+      scene.add(downlight);
       box(roof,plaster,0,ceilingY+.11,0,2*(eastWall+wallThickness),.22,depth+2*wallThickness);
       const beam=(x,z,w,d)=>box(roof,plaster,x,beamBottom+headerHeight/2,z,w,headerHeight,d);
       const panelX=clearX-beamWidth/2, panelZ=clearZ-beamWidth/2;
@@ -4160,8 +4420,18 @@
       for(const dir of [-1,1]) {
         const z=dir*(clearZ-panelZ/2);
         beam(0,z,beamWidth,panelZ);
-        for(const side of [-1,1])
-          plane(roof,skyLights,side*(clearX-panelX/2),ceilingY-.002,z,panelX,panelZ).rotation.x=pi/2;
+        for(const side of [-1,1]) {
+          const x=side*(clearX-panelX/2), y=ceilingY-.002;
+          plane(roof,sheet,x,y,z,panelX,panelZ).rotation.x=pi/2;
+          // An equal-area disc approximates each broad diffuser.
+          panels.push(new T.Vector4(x,y,z,panelX*panelZ/pi));
+        }
+      }
+      const centralCount=panels.length;
+      function bedPanel(x,z,w,d) {
+        const y=3.596, thickness=.06;
+        box(roof,bedSheet,x,y,z,w,thickness,d);
+        panels.push(new T.Vector4(x,y-thickness/2,z,w*d/pi));
       }
       const westSpan=eastWall-recessX;
       for(const z of [-pillarZ,0,pillarZ]) beam(-recessX-westSpan/2,z,westSpan,beamWidth);
@@ -4169,11 +4439,11 @@
         beam(.42-eastWall,dir*pillarZ/2,beamWidth,pillarZ-beamWidth);
         for(const x of [-1.14,0,1.14]) beam(x,dir*(terraceZ+4.47)/2,beamWidth,4.47-terraceZ);
         for(const x of [-1.71,-.57,.57,1.71])
-          box(roof,skyLights,x,3.59,dir*(terraceZ+4.47)/2,.87,.045,4.47-terraceZ);
+          box(roof,lining,x,3.59,dir*(terraceZ+4.47)/2,.87,.045,4.47-terraceZ);
         for(const side of [-1,1]) box(roof,plaster,side*1.947,3.338,dir*4.37,.68,.619,.876);
         box(roof,plaster,0,3.472,dir*4.47,3.215,.458,.676);
-        box(roof,skyLights,-(recessX+eastWall-.565)/2,3.596,dir*1.93,eastWall-.565-recessX,.06,1.2);
-        box(roof,skyLights,(recessX+eastWall)/2,3.596,dir*2.158,eastWall-recessX,.06,pillarZ-innerZ-foot);
+        bedPanel(-(recessX+eastWall-.565)/2,dir*1.93,westSpan-.565,1.2);
+        bedPanel((recessX+eastWall)/2,dir*2.158,westSpan,pillarZ-innerZ-foot);
       }
       box(roof,m.shade,(recessX+eastWall)/2,3.635,0,eastWall-recessX,.038,2*recessHalf);
       const enamel=mat(0xf6f4ee,null,{emissive:0x65605c,roughness:.5});
@@ -4229,12 +4499,8 @@
         for(const s of [-1,1]) box(g,porcelain,s*.231,0,.089,.024,2*halfHeight,.178);
         box(g,warm,0,0,.038,.429,.296,.056);
         box(g,bright,0,.059,.084,.216,.174,.02);
-        for(const s of [-1,1]) halo(g,0,s*.206,.004,.706,.543,s>0?.54:.32,0xffe2b9);
-        halo(g,0,.056,.201,.382,.304,.41,0xffefd3);
-        const lamp=new T.PointLight(0xffe9c9,1,1.98,1.54);
-        lamp.position.set(0,.219,.45);
-        g.add(lamp);
-        lightSources.push({point:lamp,power:.468});
+        for(const s of [-1,1]) halo(g,0,s*.184,.004,.62,.4,s>0?.18:.12,0xffe2b9);
+        halo(g,0,.056,.201,.382,.304,.13,0xffefd3);
       }
       const posts=[];
       const railHeight=2.728, bracketDepth=.118, railMounts=[];
@@ -4354,7 +4620,7 @@
       for(const side of [-1,1]) {
         hanging(eastDecor,side<0?0:3,side*2.158,1.64,0,.364,1.06);
         const x=side*2.158;
-        halo(eastDecor,x,1.122,0,.827,.827,.58);
+        halo(eastDecor,x,1.122,0,.68,.68,.19);
         box(eastDecor,bright,x,1.122,.034,.213,.213,.044).rotation.z=pi/4;
         for (let i=-1;i<=1;i++) {
           box(eastDecor,bronze,x+.047*i,1.122,.069,.012,.238,.015);
@@ -4489,45 +4755,6 @@
       const rug=item('Geometric rug',0,.014,.074);
       box(rug,0x574754,0,-.008,0,rugWidth,.014,4.23);
       plane(rug,m.damask,0,0,0,rugWidth,4.23).rotation.x=-pi/2;
-      const table=item('Round table',.165,0,-1.023);
-      shadow(table,0,.021,0,2.389,1.93,.71);
-      cylinder(table,walnut,0,.06,0,.501,.09);
-      for(let j=0;j<8;j++) {
-        const leg=group(table,0,0,0,j*pi/4);
-        tube(leg,teak,.03,[[.36,.06,0],[.422,.235,0],[.371,.41,0]]);
-      }
-      ball(table,bronze,0,.246,0,.186,.178,.186);
-      turned(table,teak,0,0,0,[[0,.407],[.746,.407],[.764,.413],[.786,.43],
-        [.789,.447],[.806,.458],[.816,.475],[.814,.482],[.802,.49]]);
-      cylinder(table,cane,0,.495,0,.803,.022,.803,64);
-      cylinder(table,walnut,0,.508,0,.762,.009,.762,64);
-      cylinder(table,teak,0,.515,0,.737,.016,.737,64);
-      shadow(table,-.335,.525,.114,.568,.562,.55);
-      turned(table,walnut,-.335,.524,.114,[[.091,0],[.1,.016],[.156,.035],[.196,.068],
-        [.22,.106],[.226,.133],[.22,.14],[.214,.137],[.193,.096],[.148,.073],[0,.048]]);
-      mesh(table,new T.TorusGeometry(.224,.004,8,56),bronze,-.335,.651,.114).rotation.x=pi/2;
-      for(let i=0;i<8;i++){
-        const radius=i<6?.114:.051, x=-.334+radius*Math.sin(i*pi/3),z=.111+radius*Math.cos(i*pi/3);
-        const y=i<6?.64:.705;
-        ball(table,[0xe38632,0xeccc68,0xbe4435,0x919241][i%4],x,y,z,.056,.052,.054);
-        cylinder(table,walnut,x,y+.055,z,.003,.019).rotation.z=.38;
-        if(i%2) ball(table,0x495c31,x+.016,y+.05,z,.023,.004,.009).rotation.z=-.35;
-      }
-      for(const [x,z] of [[-.414,-.226],[.517,.134]]) {
-        shadow(table,x,.526,z,.283,.295,.62);
-        turned(table,bronze,x,.524,z,[[.084,0],[.09,.006],[.084,.014],[.038,.026],[.02,.036],
-          [.013,.051],[.012,.105],[.019,.117],[.049,.135],[.072,.156],[.082,.185],[.086,.234],
-          [.081,.268],[.078,.271],[.075,.268],[.078,.224],[.07,.189],[.059,.164],[0,.143]]);
-        cylinder(table,0x70272b,x,.753,z,.078,.003);
-      }
-      shadow(table,-.149,.525,-.401,.276,.276);
-      const glaze=mat(0xefe5cf,m.stucco,{roughness:.21});
-      turned(table,glaze,-.149,.524,-.401,[[.064,0],[.068,.011],[.064,.021],[.09,.061],[.104,.109],
-        [.102,.146],[.092,.177],[.058,.237],[.04,.284],[.036,.335],[.042,.407],[.054,.423],
-        [.052,.43],[.041,.433],[.034,.41],[.029,.343]]);
-      for(const [y,r] of [[.545,.065],[.816,.039],[.935,.046]])
-        mesh(table,new T.TorusGeometry(r,.003,6,32),bronze,-.149,y,-.401).rotation.x=pi/2;
-
       const leafMap=m.texture(128,256,(c,w,h)=>{
         const rib=c.createLinearGradient(0,0,w,0);
         for(const [u,y] of [[0,'#ced9a3'],[.06,'#bed09c'],[.45,'#e3ecc4'],[.5,'#ffffdd'],[.54,'#c6d5ac'],[1,'#f3f5c8']])
@@ -4592,8 +4819,7 @@
           }
         }
       }
-      shadow(table,.184,.526,-.032,.528,.58);
-      plant(table,.184,.526,-.032,.754);
+      makeRisaTable(T,m,greens,{item,group,mesh,cylinder,ball,tube,patch,turned,shadow,exposure});
       for(const side of [-1,1]) {
         const north=item(side<0?'Northwest plant':'Northeast plant',1.688*side,0,-2.72);
         plant(north,0,0,0,1.108,true,.665);
@@ -4716,14 +4942,53 @@
       for(const {root} of objects.values()) if(root!==fan) batch(root);
       fan.traverse(o=>o.castShadow=false);
       batch(rotor,false);
-      // Soft contact darkening at the wall/floor and wall/ceiling junctions.
-      // Evaluate in world space so it follows repositioned furniture.
-      const shadeEdges = shader => {
+      // Evaluate the diffusers in world space so the angle of the
+      // light follows furniture as it moves toward the walls.
+      const lightRoom = shader => {
+        shader.uniforms.risaPanels={value:panels};
+        shader.uniforms.risaBedRatio=bedRatio;
+        shader.uniforms.risaLevels={value:exposure};
         shader.vertexShader = 'varying vec3 roomPoint;\n' + shader.vertexShader.replace(
           '#include <project_vertex>', '#include <project_vertex>\nroomPoint = (modelMatrix * vec4(transformed,1.)).xyz;');
-        shader.fragmentShader = 'varying vec3 roomPoint;\n' + shader.fragmentShader.replace(
+        shader.fragmentShader = `
+          varying vec3 roomPoint;
+          uniform vec4 risaPanels[${panels.length}];
+          uniform float risaBedRatio;
+          uniform vec2 risaLevels;
+          float ceilingLight(vec3 n) {
+            float light = 0.;
+            for (int i=0; i<${panels.length}; ++i) {
+              vec3 delta = risaPanels[i].xyz - roomPoint;
+              float radius2 = risaPanels[i].w;
+              // Soften the incidence angle and limit falloff near the sheet.
+              float dist2 = dot(delta,delta);
+              vec3 dir = delta * inversesqrt(dist2 + .55*radius2);
+              float coverage = radius2 / (dist2 + radius2);
+              float power = i < ${centralCount} ? 1. : risaBedRatio;
+              light += power * coverage * max(0.,dir.y) * max(0.,dot(n,dir)+.28*sqrt(coverage));
+            }
+            return light;
+          }
+        ` + shader.fragmentShader.replace('#include <lights_fragment_end>', `
+            vec3 roomNormal = inverseTransformDirection(normal,viewMatrix);
+            vec2 outside = abs(roomPoint.xz) - vec2(${eastWall},${depth/2});
+            float inside = 1.-smoothstep(.0,.22,max(outside.x,outside.y));
+            reflectedLight.directDiffuse *= inside;
+            reflectedLight.directSpecular *= .35*inside;
+            // Diffuse bounce from the plaster fills the undersides. Twilight
+            // illuminates the terrace independently of the interior controls.
+            vec3 interior = vec3(risaLevels.x);
+            vec3 terrace = vec3(.68,.78,1.) * risaLevels.y;
+            vec2 bank = vec2(${clearX},${clearZ});
+            vec2 beyond = max(abs(roomPoint.xz)-bank,vec2(0.));
+            float fill = (1.04 + .35*roomNormal.y)/(1.+.028*dot(beyond,beyond));
+            float diffusion = mix(.72,1.26,smoothstep(.0,${beamBottom},roomPoint.y));
+            float ceiling = diffusion*(fill+4.8*ceilingLight(roomNormal));
+            irradiance += mix(terrace*(.95+.64*roomNormal.y),interior*ceiling,inside);
+            totalEmissiveRadiance *= mix(risaLevels.y,risaLevels.x,inside);
+            #include <lights_fragment_end>`).replace(
           '#include <opaque_fragment>', `
-            float wall = min(abs(${eastWall} - abs(roomPoint.x)),abs(4.6 - abs(roomPoint.z)));
+            float wall = min(abs(outside.x),abs(outside.y));
             float trim = min(abs(roomPoint.y), abs(3.44-roomPoint.y));
             float joint = length(vec2(wall,trim));
             outgoingLight *= (0.60 + 0.40*smoothstep(0.,.58,joint));
@@ -4744,10 +5009,14 @@
             if (roughness < .55) {
               vec3 eye = normalize(vViewPosition);
               vec3 reflected = inverseTransformDirection(reflect(-eye,normal),viewMatrix);
-              float sheen = pow(1.-max(0.,dot(normal,eye)),3.);
-              float sky = smoothstep(.28,.84,reflected.y);
-              float windowLight = smoothstep(.72,.98,abs(reflected.z));
-              vec3 bounce = vec3(1.,.93,.81)*sky+vec3(.52,.68,1.)*.52*windowLight;
+              float sheen = pow(1.-clamp(dot(normal,eye),0.,1.),3.);
+              float sky = smoothstep(.04,.76,reflected.y);
+              vec2 hit = roomPoint.xz + reflected.xz*(${ceilingY}-roomPoint.y)/max(.04,reflected.y);
+              float sheet = 1.-smoothstep(0.,1.1,length(max(abs(hit)-bank,vec2(0.))));
+              sky *= mix(1.,sheet,inside);
+              // Brushed metal also catches the diffuse horizon at eye level.
+              float horizon = 1.-smoothstep(.0,.52,abs(reflected.y));
+              vec3 bounce = mix(terrace,interior,inside)*(sky+1.6*metalness*horizon);
               outgoingLight += bounce * (.55-roughness) * (.17+.45*metalness+.45*sheen)
                 * mix(vec3(1.),diffuse,metalness);
             }
@@ -4761,7 +5030,7 @@
             }
             #include <opaque_fragment>`);
       };
-      scene.traverse(o=>{ if(o.material?.isMeshStandardMaterial) o.material.onBeforeCompile=shadeEdges; });
+      scene.traverse(o=>{ if(o.material?.isMeshStandardMaterial) o.material.onBeforeCompile=lightRoom; });
       function setVeil(veil) {
         for(const {veil:g,side} of veils) {
           g.visible=veil<100;
@@ -4770,7 +5039,7 @@
         }
       }
       function apply(settings) {
-        const {veil,lighting,dusk}=settings.room;
+        const {veil,lighting,bedLight,dusk}=settings.room;
         setVeil(veil);
         for(const [name,{root,home,heading}] of objects) {
           const {x,y,z,turn,size}=settings.objects[name];
@@ -4780,11 +5049,19 @@
         }
         for(const {frame,half,start,end} of frames) spanBetween(frame,half,start,end);
         spanBetween(rail,pillarX,...railMounts);
-        for(const {point,power,cool} of lightSources) point.intensity=power*(cool?dusk:lighting)/100;
-        sun.intensity=1.13*lighting/100;
-        hemi.intensity=.16+.66*lighting/100;
-        sky.material.color.setScalar(dusk/100);
-        skyLights.color.set(0xfcfbf7).multiplyScalar(lighting/100);
+        exposure.set(lighting/100,dusk/100);
+        for(const {glow,opacity} of glows) glow.opacity=opacity*Math.sqrt(exposure.x);
+        downlight.intensity=.64*exposure.x;
+        sky.material.color.setScalar(exposure.y);
+        // Dim the visible sheet more at low power and preserve its texture
+        // even at the top of the lab's lighting range.
+        sheet.color.setScalar(1-Math.exp(-1.9*exposure.x**1.5));
+        // The side sheets also reflect the room. Their emission shares the
+        // room exposure in lightRoom, even when adjusting the ratio live.
+        bedRatio.value=bedLight/100;
+        bedSheet.emissiveIntensity=.62*bedRatio.value;
+        warm.color.set(0xfff5e2).multiplyScalar(exposure.x);
+        bright.color.set(0xfffdf7).multiplyScalar(1.18*exposure.x);
       }
       const bounds=new T.Sphere(), frustum=new T.Frustum(), projection=new T.Matrix4();
       function tick(dt,rpm,camera) {
@@ -12783,6 +13060,36 @@
     fieldSpotlight.target.position.set(0, .2, 0);
     board.add(fieldSpotlight, fieldSpotlight.target);
 
+    // A changing point-light count forces new shader variants on the field
+    // and all 42 wells. Keep slots for the three discs and their hit flashes.
+    function pieceLights(color, range) {
+      const lights = Array.from({length: 3}, () => new THREE.PointLight(color, 0, range, 2));
+      board.add(...lights);
+      return lights;
+    }
+    const discLights = pieceLights(0xa51b12, 4.5);
+    const hitLights = pieceLights(0xdccaff, 3.8);
+    function syncBoardLights(cones = state.targets, discs = state.discs, flights = state.flights) {
+      for (let i = 0; i < discLights.length; i++) {
+        const disc = discs[i] ?? flights[i - discs.length]?.disc;
+        const light = discLights[i];
+        light.intensity = disc?.visible ? 2.2 : 0;
+        if (light.intensity) light.position.set(0, .3 * disc.scale.y, 0)
+          .applyQuaternion(disc.quaternion).add(disc.position);
+        hitLights[i].intensity = 0;
+      }
+      let slot = 0;
+      for (const cone of cones) {
+        const { mouth, pulse } = cone.userData;
+        if (!cone.visible || !pulse) continue;
+        const light = hitLights[slot++];
+        light.position.copy(mouth.position).multiply(cone.scale)
+          .applyQuaternion(cone.quaternion).add(cone.position);
+        light.intensity = pulse * 3.2;
+        if (slot === hitLights.length) break;
+      }
+    }
+
     // Transparent field ghost — enough structure to catch highlights without becoming a board.
     const field = new THREE.Mesh(
       new THREE.PlaneGeometry(10.9, 9.1),
@@ -12882,41 +13189,29 @@
       const to = morphIndex ?? nextConeType(profiles.length, from, null, random);
       // The same seed keeps motion continuous across both endpoints.
       const seed = Math.floor(random() * 4294967296);
-      const build = i => buildConeEndpoint(spawnX, profiles[i], i, seededRandom(seed), varyShape);
-      const cone = build(from);
-      const destination = from === to ? cone : build(to);
+      const build = (i, shapeOnly = true) =>
+        buildConeEndpoint(spawnX, profiles[i], i, seededRandom(seed), varyShape, shapeOnly);
+      const cone = build(from, false);
       const data = cone.userData;
+      const destination = from === to ? data : build(to);
       data.swallow = random() < 1/3 ? 'flared' : 'cupped';
       const pair = [from, to];
       // Keep just two shapes on the GPU as the cone picks new destinations.
       function replace(index) {
         pair[index] = nextConeType(profiles.length, pair[1-index], pair[index], random);
-        const next = build(pair[index]);
-        disposeGameObject(next);
-        return next.userData;
+        return build(pair[index]);
       }
       const cycle = morphIndex === null && profiles.length > 2;
-      const blend = bindConeMorph(data, destination.userData, cycle ? replace : null);
+      const blend = bindConeMorph(data, destination, cycle ? replace : null);
       data.setMorph = weight => {
         if (blend(weight)) data.rim = createRimSampler(THREE, data, data.segments);
       };
       data.rim = createRimSampler(THREE, data, data.segments);
       data.rim.update(0);
-      if (destination !== cone) disposeGameObject(destination);
       return cone;
     }
 
-    function buildConeEndpoint(spawnX, sourceProfile, profileIndex, random, varyShape) {
-      const group = new THREE.Group();
-      const segments = 64;
-      const rings = 80;
-      const verts = [];
-      const centerVerts = [];
-      const bentVerts = [];
-      const bentCenterVerts = [];
-      const finish = [];
-      const indices = [];
-      const uvs = [];
+    function buildConeEndpoint(spawnX, sourceProfile, profileIndex, random, varyShape, shapeOnly) {
       // S1-H and S2-H are absolute landmarks measured from the cone bottom.
       const signedJitter = amount => (
         varyShape ? (random() * 2 - 1) * amount : 0
@@ -13307,49 +13602,6 @@
           dz: tangent.z
         };
       };
-      // Ring planes always follow the constructed centerline. For OR-B false,
-      // the cubic's unrotated final tangent preserves OR at the aperture while
-      // giving the preceding segment a continuous approach.
-      const bentOrientationAt = (v, curve) => orientationAt(v, curve);
-      const bentEndCurve = bentCurvePoint(1);
-      const bentApertureCenter = new THREE.Vector3(
-        bentEndCurve.x,
-        bentEndCurve.y,
-        bentEndCurve.z
-      );
-      const bentApertureNormal = new THREE.Vector3(0, 0, 1)
-        .applyQuaternion(bentOrientationAt(1, bentEndCurve))
-        .normalize();
-      const keepBehindBentAperturePlane = (point, pathV) => {
-        if (pathV < segment2End) return point;
-        const excess = point.clone()
-          .sub(bentApertureCenter)
-          .dot(bentApertureNormal);
-        if (excess > 0) {
-          point.addScaledVector(bentApertureNormal, -excess);
-        }
-        return point;
-      };
-      const aperturePlaneCenter = new THREE.Vector3(
-        end.x,
-        end.y,
-        end.z
-      );
-      const aperturePlaneNormal = new THREE.Vector3(
-        end.dx,
-        end.dy,
-        end.dz
-      ).normalize();
-      const keepBehindAperturePlane = (point, pathV) => {
-        if (pathV < segment2End) return point;
-        const excess = point.clone()
-          .sub(aperturePlaneCenter)
-          .dot(aperturePlaneNormal);
-        if (excess > 0) {
-          point.addScaledVector(aperturePlaneNormal, -excess);
-        }
-        return point;
-      };
       const closureRisePower = 3.45 + random() * 2.05;
       const closureFallPower = 1.35 + random() * 1.05;
       const closurePeak = closureRisePower / (
@@ -13387,100 +13639,20 @@
         const compressedY = y - THREE.MathUtils.smoothstep(v, .86, 1) * .105;
         return v >= lipBaseV ? lipBaseY : compressedY;
       };
-      for (let j = 0; j <= rings; j++) {
-        const v = j / rings;
-        const curve = curvePoint(v);
-        const radius = radiusAt(v);
-        const ringOrientation = orientationAt(v, curve);
-        const bentCurve = bentCurvePoint(v);
-        const bentRingOrientation = bentOrientationAt(v, bentCurve);
-        for (let i = 0; i <= segments; i++) {
-          const u = i / segments;
-          const angle = u * Math.PI * 2;
-          const radial = new THREE.Vector3(
-            Math.cos(angle) * radius,
-            Math.sin(angle) * radius,
-            0
-          ).applyQuaternion(ringOrientation);
-          const bentRadial = new THREE.Vector3(
-            Math.cos(angle) * radius,
-            Math.sin(angle) * radius,
-            0
-          ).applyQuaternion(bentRingOrientation);
-          const surfacePoint = keepBehindAperturePlane(
-            new THREE.Vector3(
-              curve.x + radial.x,
-              curve.y + radial.y,
-              curve.z + radial.z
-            ),
-            v
-          );
-          verts.push(
-            surfacePoint.x,
-            surfacePoint.y,
-            surfacePoint.z
-          );
-          centerVerts.push(curve.x, curve.y, curve.z);
-          const bentSurfacePoint = keepBehindBentAperturePlane(
-            new THREE.Vector3(
-              bentCurve.x + bentRadial.x,
-              bentCurve.y + bentRadial.y,
-              bentCurve.z + bentRadial.z
-            ),
-            v
-          );
-          bentVerts.push(
-            bentSurfacePoint.x,
-            bentSurfacePoint.y,
-            bentSurfacePoint.z
-          );
-          bentCenterVerts.push(
-            bentCurve.x,
-            bentCurve.y,
-            bentCurve.z
-          );
-          finish.push(radius, closedYAt(v, curve.y), closedRadiusAt(v), mouthRadius * flaredRadius(v));
-          uvs.push(u, v);
-        }
-      }
-      for (let j = 0; j < rings; j++) {
-        for (let i = 0; i < segments; i++) {
-          const a = j * (segments + 1) + i;
-          const b = a + segments + 1;
-          indices.push(a, b, a + 1, b, b + 1, a + 1);
-        }
-      }
-      const geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
-      geo.setAttribute(
-        'centerPosition',
-        new THREE.Float32BufferAttribute(centerVerts, 3)
-      );
-      geo.setAttribute(
-        'bentPosition',
-        new THREE.Float32BufferAttribute(bentVerts, 3)
-      );
-      geo.setAttribute(
-        'bentCenterPosition',
-        new THREE.Float32BufferAttribute(bentCenterVerts, 3)
-      );
-      geo.setAttribute('finish', new THREE.Float32BufferAttribute(finish, 4));
-      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-      geo.setIndex(indices);
-      geo.computeVertexNormals();
-      const bentNormalGeo = new THREE.BufferGeometry();
-      bentNormalGeo.setAttribute(
-        'position',
-        new THREE.Float32BufferAttribute(bentVerts, 3)
-      );
-      bentNormalGeo.setIndex(indices);
-      bentNormalGeo.computeVertexNormals();
-      geo.setAttribute(
-        'bentNormal',
-        bentNormalGeo.getAttribute('normal').clone()
-      );
-      bentNormalGeo.dispose();
+      const walls = buildConeWalls(THREE, {
+        curvePoint, bentCurvePoint, orientationAt, radiusAt, closedRadiusAt, closedYAt,
+        mouthRadius, wallThickness: mouthRadius * Math.min(.0225, baseRatio * .45), segment2End
+      });
+      const shape = {
+        walls, tubePoint: curvePoint, bentTubePoint: bentCurvePoint, tubeRadius: radiusAt,
+        closedY: closedYAt, closedMouthY: closedYAt(1, end.y),
+        mouthPosition: new THREE.Vector3(end.x, end.y, end.z), mouthRadius,
+        topBendEnabled: profile.ba > 0, bendAngle: configuredBendAngle
+      };
+      // Hidden morph endpoints need only the shape, never lights, meshes or shaders.
+      if (shapeOnly) return shape;
 
+      const group = new THREE.Group();
       const spine = new Float32Array((spineSegments + 1) * 2);
       const uniforms = {
         ...coneLighting,
@@ -13494,176 +13666,22 @@
         morph: { value: 0 }
       };
       const mat = makeConeSurface(THREE, uniforms);
-      const body = new THREE.Mesh(geo, mat);
+      const body = new THREE.Mesh(walls[0], mat);
       body.castShadow = true;
       group.add(body);
 
-      const endPosition = new THREE.Vector3(end.x, end.y, end.z);
-      const bellOrientation = orientationAt(1, end);
       // Invisible anchor preserves mouth orientation and scaling without a visible rim.
       const mouth = new THREE.Group();
-      mouth.position.copy(endPosition);
-      mouth.quaternion.copy(bellOrientation);
+      mouth.position.copy(shape.mouthPosition);
+      mouth.quaternion.copy(orientationAt(1, end));
       mouth.scale.y = .82;
       group.add(mouth);
 
       const throat = new THREE.Group();
-      const throatRings = 80;
-      const throatEndV = .025;
-      const wallThickness = (
-        mouthRadius * Math.min(.0225, baseRatio * .45)
-      );
-      const throatRows = [];
-      const throatVerts = [];
-      const throatCenterVerts = [];
-      const throatBentVerts = [];
-      const throatBentCenterVerts = [];
-      const throatFinish = [];
-      const throatIndices = [];
-      const throatUvs = [];
-
-      // The first two rows form the thin aperture lip. Every remaining row
-      // follows the outer profile at one fixed inset, producing a true hollow
-      // tube instead of a second funnel tapering toward a visible point.
-      throatRows.push({
-        v: 1,
-        radius: mouthRadius,
-        depth: 1,
-        outerLip: true
-      });
-      throatRows.push({
-        v: 1,
-        radius: Math.max(.004, mouthRadius - wallThickness),
-        depth: 1,
-        outerLip: false
-      });
-      for (let j = 1; j <= throatRings; j++) {
-        const t = j / throatRings;
-        const v = THREE.MathUtils.lerp(1, throatEndV, t);
-        const curve = curvePoint(v);
-        const outerRadius = radiusAt(v);
-        throatRows.push({
-          v,
-          radius: Math.max(.004, outerRadius - wallThickness),
-          depth: 1 - t,
-          outerLip: false
-        });
-      }
-
-      throatRows.forEach(row => {
-        const { v, radius } = row;
-        const curve = curvePoint(v);
-        const ringOrientation = orientationAt(v, curve);
-        const bentCurve = bentCurvePoint(v);
-        const bentRingOrientation = bentOrientationAt(v, bentCurve);
-        for (let i = 0; i <= segments; i++) {
-          const u = i / segments;
-          const angle = u * Math.PI * 2;
-          const radial = new THREE.Vector3(
-            Math.cos(angle) * radius,
-            Math.sin(angle) * radius,
-            0
-          ).applyQuaternion(ringOrientation);
-          const bentRadial = new THREE.Vector3(
-            Math.cos(angle) * radius,
-            Math.sin(angle) * radius,
-            0
-          ).applyQuaternion(bentRingOrientation);
-          const throatPoint = keepBehindAperturePlane(
-            new THREE.Vector3(
-              curve.x + radial.x,
-              curve.y + radial.y,
-              curve.z + radial.z
-            ),
-            v
-          );
-          throatVerts.push(
-            throatPoint.x,
-            throatPoint.y,
-            throatPoint.z
-          );
-          throatCenterVerts.push(
-            curve.x,
-            curve.y,
-            curve.z
-          );
-          const bentThroatPoint = keepBehindBentAperturePlane(
-            new THREE.Vector3(
-              bentCurve.x + bentRadial.x,
-              bentCurve.y + bentRadial.y,
-              bentCurve.z + bentRadial.z
-            ),
-            v
-          );
-          throatBentVerts.push(
-            bentThroatPoint.x,
-            bentThroatPoint.y,
-            bentThroatPoint.z
-          );
-          throatBentCenterVerts.push(
-            bentCurve.x,
-            bentCurve.y,
-            bentCurve.z
-          );
-          const closedOuterRadius = closedRadiusAt(v);
-          const closedRadius = row.outerLip
-            ? closedOuterRadius
-            : Math.max(.006, closedOuterRadius - wallThickness);
-          const flare = mouthRadius * flaredRadius(v) - (row.outerLip ? 0 : wallThickness);
-          throatFinish.push(radius, closedYAt(v, curve.y), closedRadius, flare);
-          throatUvs.push(u, v);
-        }
-      });
-      for (let j = 0; j < throatRows.length - 1; j++) {
-        for (let i = 0; i < segments; i++) {
-          const a = j * (segments + 1) + i;
-          const b = a + segments + 1;
-          throatIndices.push(a, b, a + 1, b, b + 1, a + 1);
-        }
-      }
-      const throatGeo = new THREE.BufferGeometry();
-      throatGeo.setAttribute(
-        'position',
-        new THREE.Float32BufferAttribute(throatVerts, 3)
-      );
-      throatGeo.setAttribute(
-        'centerPosition',
-        new THREE.Float32BufferAttribute(throatCenterVerts, 3)
-      );
-      throatGeo.setAttribute(
-        'bentPosition',
-        new THREE.Float32BufferAttribute(throatBentVerts, 3)
-      );
-      throatGeo.setAttribute(
-        'bentCenterPosition',
-        new THREE.Float32BufferAttribute(throatBentCenterVerts, 3)
-      );
-      throatGeo.setAttribute('finish', new THREE.Float32BufferAttribute(throatFinish, 4));
-      throatGeo.setAttribute(
-        'uv',
-        new THREE.Float32BufferAttribute(throatUvs, 2)
-      );
-      throatGeo.setIndex(throatIndices);
-      throatGeo.computeVertexNormals();
-      const throatBentNormalGeo = new THREE.BufferGeometry();
-      throatBentNormalGeo.setAttribute(
-        'position',
-        new THREE.Float32BufferAttribute(throatBentVerts, 3)
-      );
-      throatBentNormalGeo.setIndex(throatIndices);
-      throatBentNormalGeo.computeVertexNormals();
-      throatGeo.setAttribute(
-        'bentNormal',
-        throatBentNormalGeo.getAttribute('normal').clone()
-      );
-      throatBentNormalGeo.dispose();
       const innerMat = makeConeSurface(THREE, uniforms, true);
-      const innerWall = new THREE.Mesh(throatGeo, innerMat);
+      const innerWall = new THREE.Mesh(walls[1], innerMat);
       throat.add(innerWall);
       group.add(throat);
-      const entryLight = new THREE.PointLight(0xdccaff, 0, 3.8, 2);
-      entryLight.position.copy(endPosition);
-      group.add(entryLight);
       const spawnDiameterScale = .435 / mouthRadius;
       const expandedDiameterScale = .626;
       const expandedHeightScale = .5725;
@@ -13673,7 +13691,6 @@
       const diameterBreath = (.055 + random() * .056) * breathStrength;
       const heightBreath = (.052 + random() * .072) * breathStrength;
       const sizeMotionRate = 1.5 + random() * .94;
-      const topBendEnabled = profile.ba > 0;
       const immediateTopBend = random() < .35;
       // Additional shader expansion would silently change the defined profile.
       const apertureExpansionBase = 0;
@@ -13687,20 +13704,14 @@
       const idleBendPhase = random() * Math.PI * 2;
 
       group.userData = {
-        uniforms, spine, segments, walls: [geo, throatGeo], motion: { ...profile.motion },
-        entryLight, mouth, throat, spawn: 0, pulse: 0, hit: false,
+        ...shape, uniforms, spine, segments: coneSegments, motion: { ...profile.motion },
+        mouth, throat, spawn: 0, pulse: 0, hit: false,
         seed: random() * 10,
         aperturePitchMotion,
         apertureYawMotion,
         apertureRollMotion,
         apertureMotionRate,
-        tubePoint: curvePoint,
-        bentTubePoint: bentCurvePoint,
-        closedY: closedYAt,
-        closedMouthY: closedYAt(1, endPosition.y),
-        mouthPosition: endPosition.clone(),
         straightMouthPosition: new THREE.Vector3(0, coneHeight, 0),
-        mouthRadius,
         shapeVariation: profileIndex + 1,
         shapeRatios: {
           name: profile.name,
@@ -13718,9 +13729,6 @@
           bo: profile.bo,
           orB: profile.orB
         },
-        tubeRadius: pathV => {
-          return radiusAt(pathV);
-        },
         spawnDiameterScale,
         expandedDiameterScale,
         expandedHeightScale,
@@ -13731,13 +13739,11 @@
         topBendPivot,
         topBendAxis,
         bendHeight: profile.bh,
-        bendAngle: THREE.MathUtils.degToRad(profile.ba),
         bendOffset: THREE.MathUtils.degToRad(profile.bo),
         idleBendStrength,
         idleBendRate,
         idleBendPhase,
         currentTopBend: 0,
-        topBendEnabled,
         topBendActive: false,
         topBendStartAge: 0,
         topBendRiseDuration: 0,
@@ -13803,7 +13809,6 @@
         coneLifeOffset(cone, 1), (1 - straighten) * (1 - data.currentClosing)
       );
       data.rim.update(straighten);
-      data.entryLight.position.copy(data.mouth.position);
     }
 
     function coneMouthCenter(cone) {
@@ -14033,7 +14038,6 @@
         cone.userData.closedMouthY,
         closing
       );
-      cone.userData.entryLight.position.copy(cone.userData.mouth.position);
       cone.userData.mouth.scale.set(1, .82, 1);
       return remaining;
     }
@@ -14098,9 +14102,6 @@
       sheen.position.y = .081;
       sheen.renderOrder = 10;
       group.add(sheen);
-      const halo = new THREE.PointLight(0xa51b12, 2.2, 4.5, 2);
-      halo.position.y = .3;
-      group.add(halo);
       return group;
     }
 
@@ -14332,6 +14333,7 @@
       state.activeDisc = null;
       state.flights.forEach(flight => disposeGameObject(flight.disc));
       state.flights = [];
+      syncBoardLights();
       state.generation++;
       state.discSerial = 0;
       updateSceneMetrics();
@@ -14724,6 +14726,27 @@
       });
     }
 
+    // Shape depends on which side of the board the hole is on. Build at
+    // most one spare per heading during idle time, without choosing a hole
+    // or advancing the game clock. Busy browsers can still spawn directly.
+    const readyCones = new Map();
+    function prepareCone(side) {
+      if (readyCones.has(side) || (state.started && !window.requestIdleCallback)) return;
+      readyCones.set(side, null);
+      function build(deadline) {
+        if (state.started && (!deadline || deadline.timeRemaining() < 8)) {
+          readyCones.delete(side);
+          return;
+        }
+        const cone = makeCone({spawnX: side});
+        if (!state.started) renderer.compile(cone, camera, scene);
+        readyCones.set(side, cone);
+      }
+      if (window.requestIdleCallback) window.requestIdleCallback(build);
+      // Without idle callbacks, stagger the initial builds on the title screen only.
+      else setTimeout(build, 100 * (side + 2));
+    }
+
     function spawnCone(delay = 0, generation = state.generation) {
       scheduleGame(() => {
         if (!state.playing || state.transitioning || generation !== state.generation) return;
@@ -14737,9 +14760,11 @@
           spawnCone(randomDelay(280, 520), generation);
           return;
         }
-        const cone = makeCone({
-          spawnX: chosen.h.group.position.x
-        });
+        const side = Math.sign(chosen.h.group.position.x);
+        const prepared = readyCones.get(side);
+        if (prepared) readyCones.delete(side);
+        const cone = prepared ?? makeCone({spawnX: side});
+        prepareCone(side);
         cone.position.copy(chosen.h.group.position);
         cone.position.y = -cone.userData.spawnDepth;
         cone.userData.holeIndex = chosen.i;
@@ -15794,7 +15819,6 @@
       uniforms.impact.value = THREE.MathUtils.smoothstep(entry, 0, .115)
         * (1 - THREE.MathUtils.smoothstep(entry, .76, 1));
       uniforms.waves.value = data.motion.waves / 100;
-      data.entryLight.intensity = data.pulse * 3.2;
     }
 
     function initializeConePreview() {
@@ -15849,6 +15873,7 @@
             disc.scale.setScalar(.6 * discBaseScale * THREE.MathUtils.smoothstep(sample.approach, 0, .36));
           }
           syncConeMaterials(data, sample.time);
+          syncBoardLights([cone], [disc], []);
           preview.dirty = true;
           return THREE.MathUtils.radToDeg(data.currentTopBend);
         },
@@ -16086,6 +16111,7 @@
         if (p >= 1) resolveFlight(f);
       });
       applyReleasedDiscSeparation(state.flights, dt);
+      syncBoardLights();
 
       if (!state.liftTransition && !boardInLift) {
         const driftX = pointer.x * .28;
@@ -16230,6 +16256,9 @@
     if (!preview.active && !preview.lift && !preview.scenes) renderHighScores();
     const lab = preview.scenes ? initializeWalkthroughs() :
       preview.active ? initializeConePreview() : preview.lift ? initializeLiftPreview() : null;
+    if (!lab && !gameLayer) {
+      for (const side of [-1, 0, 1]) prepareCone(side);
+    }
     if (gameLayer) startGame();
     lastFrameTime = performance.now();
     animate();

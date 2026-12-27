@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { runInNewContext } from 'node:vm';
+import { inlineModules, risaModules } from '../scripts/embed.mjs';
 import { buildRisaLab } from '../scripts/embed-risa.mjs';
 import { roomPlan, roomViews, roomXLimit, readRoomLayout, headsetPose } from '../scene-lab/src/risa/settings.mjs';
 import { chapters, headsetStart, openingPose } from '../scene-lab/src/risa/opening.mjs';
@@ -24,6 +26,70 @@ test('game and lab share the offline Risa opening, and only the lab embeds a gam
   assert.ok(game.includes('<html lang="en">'));
   assert.ok(layer.includes('var THREE=parent.THREE'));
   assert.ok(layer.includes('if (gameLayer) startGame()'));
+});
+
+test('Risa bed panels add adjustable fill independently of the center light and twilight', async () => {
+  // Use the bundled renderer's actual scene graph, skipping texture painting.
+  const html = await readFile(new URL('../index.html',import.meta.url),'utf8');
+  const three = html.match(/<!-- BEGIN embedded Three.js -->\s*<script>([\s\S]+?)<\/script>/)[1];
+  const code = inlineModules(risaModules,'risa/').replace(/^export /gm,'');
+  const gradient = () => ({addColorStop(){}});
+  const ctx = {
+    canvas:{}, createLinearGradient:gradient, createRadialGradient:gradient,
+    getImageData:()=>({data:[]}), putImageData(){}, fillRect(){}, strokeRect(){},
+    beginPath(){}, closePath(){}, moveTo(){}, lineTo(){}, ellipse(){}, roundRect(){},
+    quadraticCurveTo(){}, bezierCurveTo(){}, fill(){}, stroke(){}, save(){}, restore(){}, rotate(){}, translate(){}
+  };
+  const document = {createElement:()=>({getContext:()=>ctx})};
+  const room = runInNewContext(three+'\n'+code+'\nmakeRisaRoom(THREE)',{document});
+  const layout = readRoomLayout([...room.objects.keys()]);
+  const lights = room.scene.getObjectsByProperty('isLight',true);
+  assert.equal(lights.length,1);
+  const [light] = lights;
+  assert.ok(light.isSpotLight && light.castShadow && light.penumbra>0);
+  assert.ok(light.position.x===0 && light.position.z===0 && light.position.y>3.18);
+  const direction = light.target.position.clone().sub(light.position).normalize();
+  assert.ok(direction.y < -.99999);
+  const cornerRadius = Math.hypot(roomPlan.halfWidth,roomPlan.depth/2);
+  assert.ok(Math.tan(light.angle)*light.position.y>cornerRadius);
+  const shader = {uniforms:{},vertexShader:'',fragmentShader:''};
+  room.scene.getObjectByProperty('receiveShadow',true).material.onBeforeCompile(shader);
+  const panels = shader.uniforms.risaPanels.value;
+  const exposure = shader.uniforms.risaLevels.value;
+  const bedRatio = shader.uniforms.risaBedRatio;
+  const meshes = room.scene.getObjectsByProperty('isMesh',true);
+  const sheet = meshes.find(mesh=>mesh.material.name==='Ceiling diffuser').material;
+  const bedSheet = meshes.find(mesh=>mesh.material.name==='Bed diffuser').material;
+  const pillar = room.objects.get('Northeast pillar').home;
+  assert.equal(panels.length,8);
+  for (const side of [-1,1]) for (const end of [-1,1]) {
+    const pair = panels.filter(p=>p.x*side>0 && p.z*end>0);
+    assert.equal(pair.length,2);
+    assert.ok(pair.every(p=>p.w>0 && p.y>light.position.y && Math.abs(p.z)<Math.abs(pillar.z)));
+    assert.ok(Math.abs(pair[0].x)<pillar.x && Math.abs(pair[1].x)>pillar.x);
+  }
+  const defaultBedLight = layout.room.bedLight;
+  function levels(lighting,dusk,bedLight=defaultBedLight) {
+    Object.assign(layout.room,{lighting,dusk,bedLight});
+    room.apply(layout);
+    assert.equal(exposure.x,lighting/100);
+    assert.equal(exposure.y,dusk/100);
+    assert.equal(bedRatio.value,bedLight/100);
+    return lights.map(l=>l.intensity);
+  }
+  const regular = levels(70,60);
+  const paper = sheet.color.g;
+  const fill = bedSheet.emissiveIntensity;
+  assert.ok(fill>0 && fill*exposure.x<paper);
+  assert.deepEqual(levels(70,0),regular);
+  assert.equal(bedSheet.emissiveIntensity,fill);
+  assert.deepEqual(levels(70,60,0),regular);
+  assert.equal(bedSheet.emissiveIntensity,0);
+  assert.equal(sheet.color.g,paper);
+  assert.ok(levels(35,60).every((value,i)=>value>0 && value===regular[i]/2));
+  assert.ok(sheet.color.g>0 && sheet.color.g<paper/2);
+  levels(160,60);
+  assert.ok(sheet.color.g>paper && sheet.color.g<1);
 });
 
 test('the opening holds on the closed veil before entering through the opening', () => {
@@ -136,10 +202,12 @@ test('room layout, object edits, headset fit and custom intro survive a round tr
   const names = ['West bed', 'Ceiling fan'];
   const layout = readRoomLayout(names);
   assert.equal(layout.headset.power, 40);
-  assert.equal(layout.room.lighting, 60);
+  assert.equal(layout.room.lighting, 70);
+  assert.equal(layout.room.bedLight, 70);
   assert.equal(layout.room.dusk, 60);
   assert.equal(layout.room.fan, 90);
   layout.room.lighting = 100;
+  layout.room.bedLight = 32;
   layout.room.dusk = 100;
   layout.headset.power = 65;
   layout.objects['West bed'].z = .6;
@@ -149,16 +217,18 @@ test('room layout, object edits, headset fit and custom intro survive a round tr
   assert.deepEqual(readRoomLayout(names, JSON.parse(JSON.stringify(layout))), layout);
   for (const patch of [
     {risa: 2}, {view: [1,2]}, {introView: [0,0,0,0,0,0]},
-    {objects: {'West bed': {x: NaN}}}, {headset: {power: -1}}, {room: {fan: '32'}}
+    {objects: {'West bed': {x: NaN}}}, {headset: {power: -1}}, {room: {fan: '32'}}, {room:{bedLight:101}}
   ]) assert.throws(() => readRoomLayout(names, {...layout, ...patch}));
 });
 
 test('older layouts keep the southeast seat and light setting when the northeast seat is added', () => {
   const old=readRoomLayout(['Southeast sculptural seat']);
   old.room.lighting=85;
+  delete old.room.bedLight;
   old.objects['Southeast sculptural seat'].z=-.15;
   const upgraded=readRoomLayout(['Southeast sculptural seat','Northeast sculptural seat'],old);
   assert.equal(upgraded.room.lighting,85);
+  assert.equal(upgraded.room.bedLight,70);
   assert.equal(upgraded.objects['Southeast sculptural seat'].z,-.15);
   assert.equal(upgraded.objects['Northeast sculptural seat'].z,0);
 });

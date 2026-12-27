@@ -6,7 +6,7 @@ import { validateConeConfig } from '../scene-lab/src/cones/cone-config.mjs';
 import { readSceneSource } from './scene-lab.mjs';
 
 const base64 = file => readFileSync(new URL('../' + file, import.meta.url)).toString('base64');
-export const risaModules = ['settings.mjs','opening.mjs','materials.mjs','terrace.mjs','room.mjs','headset.mjs','views.mjs'];
+export const risaModules = ['settings.mjs','opening.mjs','materials.mjs','terrace.mjs','table.mjs','room.mjs','headset.mjs','views.mjs'];
 
 function replaceSection(text, start, end, contents) {
   const left = text.indexOf(start);
@@ -27,7 +27,7 @@ export function embedSources(html) {
 
   // Combine our small ES modules into the inline module. Local browser imports
   // would trigger CORS restrictions on file URLs. Keep their exports testable.
-  const cones = ['cone-config.mjs', 'cone-motion.mjs', 'cone-morph.mjs', 'cone-surface.mjs', 'cone-lab.mjs'];
+  const cones = ['cone-config.mjs', 'cone-motion.mjs', 'cone-morph.mjs', 'cone-wall.mjs', 'cone-surface.mjs', 'cone-lab.mjs'];
   const code = [
     inlineModules(['game-support.mjs']),
     inlineModules(cones, 'cones/', ['../game-support.mjs']),

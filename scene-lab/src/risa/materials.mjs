@@ -257,7 +257,7 @@ export function risaMaterials(T) {
   });
   return {
     mat, texture, grain, random, spot, footprint, stucco, weave,
-    plaster:mat(0xe4cfb0,stucco,{bumpMap:stucco,bumpScale:.0016}), ivory:mat(0xffebc9,stucco), shade:mat(0xb09678,stucco),
+    plaster:mat(0xeee3d3,stucco,{bumpMap:stucco,bumpScale:.0016}), ivory:mat(0xfff5e3,stucco), shade:mat(0xbcae9e,stucco),
     portalWood:mat(0xffffff,portalGrain), walnut:mat(0x80604b,wood,{roughness:.53}),
     teak:mat(0xb28b66,wood,{roughness:.48}), cane:mat(0xd7be8c,wood),
     bronze:mat(0xd5a774,null,{roughness:.29, metalness:.53}),
