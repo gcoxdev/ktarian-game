@@ -1,8 +1,8 @@
 import { makeBridge } from './bridge.mjs';
-import { onBridge, toOffice, bridgeOrigin, bridgeYaw, aftRise } from './bridge-plan.mjs';
+import { onBridge, toOffice, bridgeOrigin, bridgeYaw, aftRise, threshold } from './bridge-plan.mjs';
 import { makeSceneStudio } from '../scene-lab/studio.mjs';
 import { makeRisaHeadset } from '../risa/headset.mjs';
-import { wallByName,seat,headsetRest,credenza,privacyOpening } from './plan.mjs';
+import { bridgeX,wallByName,seat,headsetRest,credenza,privacyOpening } from './plan.mjs';
 import { buildOfficeShell } from './shell.mjs';
 import { makeDecor } from './decor.mjs';
 
@@ -18,7 +18,8 @@ export function makeReadyRoom(T){
       float y=roomPoint.y;
       float rim=1.-max(dot(normalize(vViewPosition),normal),0.);
       outgoingLight*=.68+.32*smoothstep(0.,.52,min(abs(y),abs(2.927-y)));
-      if(roomPoint.z < -3.31 || roomPoint.x>3.4){
+      // Follow the common wall around the port ramp, as in onBridge().
+      if(roomPoint.z < ${threshold}+.713*max(0.,roomPoint.x-${bridgeX+.65})){
         vec2 local=roomPoint.xz-vec2(${bridgeOrigin[0]},${bridgeOrigin[2]});
         float port=abs(dot(local,vec2(${Math.cos(bridgeYaw)},${-Math.sin(bridgeYaw)})));
         float aft=dot(local,vec2(${Math.sin(bridgeYaw)},${Math.cos(bridgeYaw)}));
@@ -31,6 +32,9 @@ export function makeReadyRoom(T){
         outgoingLight+=stripLevel*diffuse*vec3(.92,.82,.56)*cove*exp(-9.*abs(aboveDeck-2.246));
         float landing=smoothstep(8.2,9.1,aft)*smoothstep(2.94,3.64,port);
         outgoingLight+=stripLevel*diffuse*vec3(.43,.38,.29)*landing*exp(-1.21*abs(y-2.68));
+        // Warm bounce from the diffuser on the inward roll of the vault.
+        float roll=smoothstep(2.54,2.85,y)*(1.-smoothstep(2.9,3.,y));
+        outgoingLight+=stripLevel*diffuse*vec3(.146,.112,.078)*roll;
         // Contact shadow underneath the counter and at the deck edge.
         outgoingLight*=1.-cove*(.43*exp(-15.*abs(aboveDeck-.804))+.36*exp(-10.*abs(aboveDeck)));
       }

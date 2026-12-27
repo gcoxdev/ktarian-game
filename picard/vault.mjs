@@ -13,9 +13,9 @@ export function viewerCrown(x){
 
 // A tapered barrel vault over the viewer joins a half ellipse over tactical.
 // All the trim uses the same surface as the diffusers, even at the shoulder.
-export function bridgeVault(s,ceiling,{hull,casework,edge,umber,luminous,stars}){
+export function bridgeVault(s,ceiling,{hull,casework,edge,umber,luminous,stars},brow){
   const {pi,T,mesh,mat,basic,texture,gradient,group,box,patch,tube,rounded,extrude,lathe}=s;
-  const centre=6.712,depth=3.74,radius=3.863;
+  const centre=6.712,depth=3.55,radius=3.79;
   const path=(count,point)=>Array.from({length:count+1},(_,i)=>point(i/count));
   const width=t=>radius-(radius-vaultWidth)*(1-t)**1.87;
   const distance=centre-vaultNose;
@@ -110,7 +110,8 @@ export function bridgeVault(s,ceiling,{hull,casework,edge,umber,luminous,stars})
     for(const [inner,outer] of [[.78,.772],[2.514,2.185]]){
       function beam(u,v,lift=0){
         const flare=.104+.112*Math.max(0,1-v/.119);
-        const p=spoke(side*(inner+u*flare),side*(outer+u*.081),v,.08);
+        const drop=.08-.047*Math.max(0,(v-.75)/.25);
+        const p=spoke(side*(inner+u*flare),side*(outer+u*.081),v,drop);
         p[1]+=.147*lift-.121*Math.max(0,1-v/.23);
         return p;
       }
@@ -159,21 +160,51 @@ export function bridgeVault(s,ceiling,{hull,casework,edge,umber,luminous,stars})
     box(port,grille,0,0,.031,.206,.066,.013,.005);
     for(let j=-1;j<=1;j++)box(port,edge,0,.017*j,.039,.195,.005,.004);
   }
-  // The perimeter moulding dies into the viewer at both ends. There is
-  // no transverse tube cutting across the brow of the viewer.
-  const rim=[...path(48,u=>fore(1,u)),...path(128,u=>stern(1,pi*(.5-u))).slice(1),
-    ...path(48,u=>fore(-1,1-u)).slice(1)];
-  // A moulded cove under the diffusers turns continuously from the
-  // sides of the viewer into the round cornice above the rear stations.
-  const roll=[[.014,.048],[-.032,.029],[-.052,.008],[-.056,-.029],
-    [-.029,-.068],[.021,-.089],[.073,-.081],[.125,-.052],[.183,-.012],[.206,.007]];
-  patch(ceiling,hull,rim.length-1,roll.length-1,(u,v)=>{
-    const i=Math.round(u*(rim.length-1)),[x,y,z]=rim[i];
-    const [a,,b]=rim[Math.max(0,i-1)],[c,,d]=rim[Math.min(rim.length-1,i+1)];
-    const [r,h]=roll[Math.round(v*(roll.length-1))],f=r/Math.hypot(c-a,d-b);
-    return [x+f*(d-b),y+h,z-f*(c-a)];
+  // Keep each light edge straight or bowed as built. Use distance along
+  // the wall to pair it with the much smoother outline of the diffuser.
+  // Subdivide long chords so the upper lip stays round over the monitors.
+  // Offsetting adjacent light strips into the room gives them a small
+  // overlap. Join those endpoints before lofting to avoid folded faces.
+  const wall=[];
+  for(const point of brow){
+    const last=wall.at(-1);
+    if(last&&Math.hypot(point[0]-last[0],point[2]-last[2])<.018){
+      wall[wall.length-1]=point.map((x,k)=>(x+last[k])/2);
+    }else wall.push(point);
+  }
+  const base=[wall[0]],arc=[0];
+  for(let i=1;i<wall.length;i++){
+    const a=wall[i-1],b=wall[i];
+    const span=Math.hypot(b[0]-a[0],b[2]-a[2]),steps=Math.ceil(span/.072);
+    for(let j=1;j<=steps;j++){
+      const t=j/steps;
+      base.push([mix(a[0],b[0],t),mix(a[1],b[1],t*t*(3-2*t)),mix(a[2],b[2],t)]);
+      arc.push(arc.at(-1)+span/steps);
+    }
+  }
+  const rear=pi*depth,run=distance*2+rear;
+  const rim=arc.map(s=>{
+    const t=s*run/arc.at(-1);
+    if(t<distance)return fore(1,t/distance);
+    if(t>distance+rear)return fore(-1,(run-t)/distance);
+    return stern(1,pi/2-(t-distance)/depth);
   });
-  tube(ceiling,edge,.011,rim.map(([x,y,z])=>[x,y-.084,z]),false,288);
+  // A quarter ellipse starts upright at the wall, then flattens under
+  // the vault. Roll the same surface up into the thin diffuser bead.
+  const bevel=22,roll=[[-.016,-.069],[-.031,-.062],[-.044,-.047],
+    [-.048,-.029],[-.045,-.012],[-.034,-.003],[-.021,.001],[.012,.024]];
+  patch(ceiling,hull,rim.length-1,bevel+roll.length,(u,v)=>{
+    const i=Math.round(u*(rim.length-1)),j=Math.round(v*(bevel+roll.length));
+    const [x,y,z]=rim[i],[a,b,c]=base[i];
+    if(j<=bevel){
+      const t=j*pi/(2*bevel);
+      return [mix(x,a,Math.cos(t)),mix(b,y-.071,Math.sin(t)),mix(z,c,Math.cos(t))];
+    }
+    const [p,,q]=rim[Math.max(0,i-1)],[r,,s]=rim[Math.min(rim.length-1,i+1)];
+    const [offset,h]=roll[j-bevel-1],scale=offset/Math.hypot(r-p,s-q);
+    return [x+scale*(s-q),y+h,z-scale*(r-p)];
+  }).name='Vault cove';
+  tube(ceiling,umber,.011,rim.map(([x,y,z])=>[x,y+.017,z]),false,288);
   const reverse=points=>points.slice().reverse();
   const perimeter=[...escapeLobby.outline,...bulwark.slice(1,-1),
     ...conferenceLobby.outline,[2.971,11.51],[-2.971,11.51],...liftLobby.outline,

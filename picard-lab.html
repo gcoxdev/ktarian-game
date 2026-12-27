@@ -1182,27 +1182,32 @@ export function deckEdge(z){
   const [x,a]=bulwark[i-1],[u,b]=bulwark[i];
   return x+(u-x)*(z-a)/(b-a);
 }
-// Each of the five desks takes a chord of the rear wall. The short end
-// screens return towards the door posts, leaving a wedge of glass below.
-export const aftArc={radius:7.55,centre:3.708,angle:.303};
+// The five displays follow equal chords. At each end the angled return
+// joins the last monitor to the doorway, bounding both the hood and desk.
+export const aftArc={radius:7.55,centre:3.708,angle:.321};
+export const aftJoints=[-2.5,-1.5,-.5,.5,1.5,2.5];
+export const aftRoles=['SCIENCE I','SCIENCE II','MISSION OPS','ENVIRONMENT','ENGINEERING'];
+export const aftDepth=.61;
+const pillar=[2.55,10.168];
 // The posts look down the radius of the aft wall. Each face ends
 // at the corresponding lobby opening and has an inward angled return.
 export function aftJamb(side){
   const end=side<0?aftPort.at(-1):aftStarboard.at(-1);
-  const inner=[side*2.55,10.168];
+  const inner=[side*pillar[0],pillar[1]];
   return side<0?[inner,end]:[end,inner];
 }
-export const aftJoints=[-3,-2.5,-1.5,-.5,.5,1.5,2.5,3];
-export const aftRoles=['SCIENCE I','SCIENCE II','MISSION OPS','ENVIRONMENT','ENGINEERING'];
 export function aftSection(bay,depth){
   const {radius,centre,angle}=aftArc;
-  const a=angle*Math.min(1,Math.abs(bay)/2.5),r=radius-depth;
-  const end=Math.max(0,2*(Math.abs(bay)-2.5));
-  return [Math.sign(bay)*(r*Math.sin(a)*(1-end)+(2.604-.029*depth)*end),
-    (centre+r*Math.cos(a))*(1-end)+(10.49-.512*depth)*end];
+  const a=angle*bay/2.5;
+  if(Math.abs(bay)===2.5){
+    const t=depth/aftDepth;
+    return [(1-t)*radius*Math.sin(a)+t*Math.sign(bay)*pillar[0],
+      (1-t)*(centre+radius*Math.cos(a))+t*pillar[1]];
+  }
+  return [(radius-depth)*Math.sin(a),centre+(radius-depth)*Math.cos(a)];
 }
 const reverse=points=>points.slice().reverse();
-const aftLimit=reverse(aftJoints).map(bay=>aftSection(bay,.68));
+const aftLimit=reverse(aftJoints).map(bay=>aftSection(bay,aftDepth));
 const boundary=[[-2.79,.68],[2.79,.68],...escapeLobby.walk,...bulwark.slice(1,-1),
   ...conferenceLobby.walk,...aftLimit,...liftLobby.walk,...reverse(bulwark.slice(1,-1)).map(([x,z])=>[-x,z]),...readyLobby.walk];
 const inset=offsetPath(boundary,.165);
@@ -1923,42 +1928,51 @@ function commandWing(s,desk,side,materials,displays){
   box(arm,leather,0,.61,.218,.104,.134,.469,.05).name='Jump seat arm';
 }
 
-// At the rear the five desks are almost straight across, with a short
-// return towards the aisle on either end. Sample all depths from the same
-// joints so that the screen, sloped keyboard and fascia meet edge to edge.
+// Five workstations share a curved light. The glass on each end wall
+// runs behind the sloping keyboard below and the flared hood above.
 function buildAftStations(s,root,{porcelain,seal,umber,luminous,hull},panels){
   const {group,box,mat,patch,rod,pi}=s;
   const joint=mat(0x59453b,.76),lip=mat(0x27212b,.38);
   const trim=mat(0xe9d9b9,.58),mark=mat(0x91816e,.59);
+  const hoodDepth=.533,fold=2.074;
+  for(const side of [-1,1]){
+    function glass(material,start,end,low,high,offset){
+      return patch(root,material,1,1,(u,v)=>{
+        const d=start+(end-start)*(side>0?1-u:u);
+        const [x,z]=aftSection(side*2.5,d);
+        return [x-side*offset,aftRise+low+(high-low)*v,z];
+      });
+    }
+    glass(seal,0,aftDepth,0,2.302,0);
+    glass(panels.wings[side<0?1:0],.032,aftDepth-.073,1.073,1.675,.003).name='Aft return';
+  }
   function bay(left,right,index){
-    const wing=left===aftJoints[0]||right===aftJoints.at(-1);
-    const screen=wing?panels.wings[left<0?1:0]:panels.displays[index];
     function point(t,d,y){
       const [a,b]=aftSection(left,d),[x,z]=aftSection(right,d);
       return [x+(a-x)*t,aftRise+y,z+(b-z)*t];
     }
     function face(m,d0,y0,d1,y1,inset=0){
-      patch(root,m,4,2,(u,v)=>point(inset+u*(1-2*inset),d0+(d1-d0)*v,y0+(y1-y0)*v));
+      return patch(root,m,8,4,(u,v)=>point(inset+u*(1-2*inset),d0+(d1-d0)*v,y0+(y1-y0)*v));
     }
     face(seal,0,0,0,2.497);
     face(seal,.55,0,.55,.814);
-    face(lip,.55,.805,.61,.805);
-    face(lip,.61,.805,.61,.848);
-    face(seal,.61,.848,.014,1.078);
+    face(lip,.55,.805,aftDepth,.805);
+    face(lip,aftDepth,.805,aftDepth,.848);
+    face(seal,aftDepth,.848,.014,1.078);
     face(seal,.014,1.078,.014,1.703);
-    face(screen,.018,1.091,.018,1.675,wing?.035:.023);
-    face(wing?panels.status:panels.keyboards[index],.591,.86,.045,1.071,.032);
-    face(umber,.018,1.7,.396,2.183);
-    face(porcelain,.022,1.702,.4,2.183,.003);
-    face(trim,.4,2.183,.457,2.227);
+    face(panels.displays[index],.018,1.091,.018,1.675,.022).name='Aft monitor';
+    face(panels.keyboards[index],.591,.86,.045,1.071,.029).name='Aft keyboard';
     face(trim,.018,1.687,.028,1.695,.163);
-    face(luminous,.457,2.227,.504,2.288,.003);
-    face(trim,.504,2.288,.547,2.307);
-    face(hull,.547,2.307,.637,2.481);
-    if(wing){
-      face(porcelain,.561,.043,.561,.802,.009);
-      return;
-    }
+    // Kick out over the glass, fold upright into a short white fascia,
+    // then turn the diffuser down towards the keyboard.
+    face(joint,.018,1.704,hoodDepth-.004,fold+.001);
+    face(porcelain,.022,1.702,hoodDepth,fold,.003).name='Aft hood';
+    face(joint,hoodDepth-.004,fold,.531,2.202);
+    face(trim,hoodDepth,fold,.535,2.202,.003);
+    face(joint,.535,2.202,aftDepth,2.22);
+    face(luminous,.536,2.199,aftDepth,2.217,.002).name='Aft light';
+    face(hull,aftDepth,2.217,aftDepth,2.276);
+    face(trim,.538,2.09,.538,2.101,.458);
     // The centre insert stands proud of the two narrow, full-height ends.
     // Its two padded panels meet over a separate dark toe kick.
     const [a,,b]=point(0,.554,0),[x,,z]=point(1,.554,0);
@@ -1972,7 +1986,9 @@ function buildAftStations(s,root,{porcelain,seal,umber,luminous,hull},panels){
       box(cabinet,porcelain,0,.257+j*.367,.011,width*.514,.362,.059,.014);
 
     // Engraved access cover, recessed latch and small inspection window.
-    function hatch(u,v,offset=0){return point(u,.026+.378*v+offset,1.702+.481*v)}
+    function hatch(u,v,offset=0){
+      return point(u,.022+(hoodDepth-.022)*v,1.699+(fold-1.702)*v-offset);
+    }
     function line(points,r=.0016){
       for(let i=1;i<points.length;i++)rod(root,mark,r,hatch(...points[i-1]),hatch(...points[i]));
     }
@@ -1986,7 +2002,7 @@ function buildAftStations(s,root,{porcelain,seal,umber,luminous,hull},panels){
       patch(root,m,1,1,(u,v)=>hatch(x0+(x1-x0)*u,y0+(y1-y0)*v,offset));
     }
   }
-  for(let i=1;i<aftJoints.length;i++)bay(aftJoints[i-1],aftJoints[i],i-2);
+  for(let i=1;i<aftJoints.length;i++)bay(aftJoints[i-1],aftJoints[i],i-1);
 }
 
 // vault.mjs
@@ -2003,9 +2019,9 @@ export function viewerCrown(x){
 
 // A tapered barrel vault over the viewer joins a half ellipse over tactical.
 // All the trim uses the same surface as the diffusers, even at the shoulder.
-export function bridgeVault(s,ceiling,{hull,casework,edge,umber,luminous,stars}){
+export function bridgeVault(s,ceiling,{hull,casework,edge,umber,luminous,stars},brow){
   const {pi,T,mesh,mat,basic,texture,gradient,group,box,patch,tube,rounded,extrude,lathe}=s;
-  const centre=6.712,depth=3.74,radius=3.863;
+  const centre=6.712,depth=3.55,radius=3.79;
   const path=(count,point)=>Array.from({length:count+1},(_,i)=>point(i/count));
   const width=t=>radius-(radius-vaultWidth)*(1-t)**1.87;
   const distance=centre-vaultNose;
@@ -2100,7 +2116,8 @@ export function bridgeVault(s,ceiling,{hull,casework,edge,umber,luminous,stars})
     for(const [inner,outer] of [[.78,.772],[2.514,2.185]]){
       function beam(u,v,lift=0){
         const flare=.104+.112*Math.max(0,1-v/.119);
-        const p=spoke(side*(inner+u*flare),side*(outer+u*.081),v,.08);
+        const drop=.08-.047*Math.max(0,(v-.75)/.25);
+        const p=spoke(side*(inner+u*flare),side*(outer+u*.081),v,drop);
         p[1]+=.147*lift-.121*Math.max(0,1-v/.23);
         return p;
       }
@@ -2149,21 +2166,51 @@ export function bridgeVault(s,ceiling,{hull,casework,edge,umber,luminous,stars})
     box(port,grille,0,0,.031,.206,.066,.013,.005);
     for(let j=-1;j<=1;j++)box(port,edge,0,.017*j,.039,.195,.005,.004);
   }
-  // The perimeter moulding dies into the viewer at both ends. There is
-  // no transverse tube cutting across the brow of the viewer.
-  const rim=[...path(48,u=>fore(1,u)),...path(128,u=>stern(1,pi*(.5-u))).slice(1),
-    ...path(48,u=>fore(-1,1-u)).slice(1)];
-  // A moulded cove under the diffusers turns continuously from the
-  // sides of the viewer into the round cornice above the rear stations.
-  const roll=[[.014,.048],[-.032,.029],[-.052,.008],[-.056,-.029],
-    [-.029,-.068],[.021,-.089],[.073,-.081],[.125,-.052],[.183,-.012],[.206,.007]];
-  patch(ceiling,hull,rim.length-1,roll.length-1,(u,v)=>{
-    const i=Math.round(u*(rim.length-1)),[x,y,z]=rim[i];
-    const [a,,b]=rim[Math.max(0,i-1)],[c,,d]=rim[Math.min(rim.length-1,i+1)];
-    const [r,h]=roll[Math.round(v*(roll.length-1))],f=r/Math.hypot(c-a,d-b);
-    return [x+f*(d-b),y+h,z-f*(c-a)];
+  // Keep each light edge straight or bowed as built. Use distance along
+  // the wall to pair it with the much smoother outline of the diffuser.
+  // Subdivide long chords so the upper lip stays round over the monitors.
+  // Offsetting adjacent light strips into the room gives them a small
+  // overlap. Join those endpoints before lofting to avoid folded faces.
+  const wall=[];
+  for(const point of brow){
+    const last=wall.at(-1);
+    if(last&&Math.hypot(point[0]-last[0],point[2]-last[2])<.018){
+      wall[wall.length-1]=point.map((x,k)=>(x+last[k])/2);
+    }else wall.push(point);
+  }
+  const base=[wall[0]],arc=[0];
+  for(let i=1;i<wall.length;i++){
+    const a=wall[i-1],b=wall[i];
+    const span=Math.hypot(b[0]-a[0],b[2]-a[2]),steps=Math.ceil(span/.072);
+    for(let j=1;j<=steps;j++){
+      const t=j/steps;
+      base.push([mix(a[0],b[0],t),mix(a[1],b[1],t*t*(3-2*t)),mix(a[2],b[2],t)]);
+      arc.push(arc.at(-1)+span/steps);
+    }
+  }
+  const rear=pi*depth,run=distance*2+rear;
+  const rim=arc.map(s=>{
+    const t=s*run/arc.at(-1);
+    if(t<distance)return fore(1,t/distance);
+    if(t>distance+rear)return fore(-1,(run-t)/distance);
+    return stern(1,pi/2-(t-distance)/depth);
   });
-  tube(ceiling,edge,.011,rim.map(([x,y,z])=>[x,y-.084,z]),false,288);
+  // A quarter ellipse starts upright at the wall, then flattens under
+  // the vault. Roll the same surface up into the thin diffuser bead.
+  const bevel=22,roll=[[-.016,-.069],[-.031,-.062],[-.044,-.047],
+    [-.048,-.029],[-.045,-.012],[-.034,-.003],[-.021,.001],[.012,.024]];
+  patch(ceiling,hull,rim.length-1,bevel+roll.length,(u,v)=>{
+    const i=Math.round(u*(rim.length-1)),j=Math.round(v*(bevel+roll.length));
+    const [x,y,z]=rim[i],[a,b,c]=base[i];
+    if(j<=bevel){
+      const t=j*pi/(2*bevel);
+      return [mix(x,a,Math.cos(t)),mix(b,y-.071,Math.sin(t)),mix(z,c,Math.cos(t))];
+    }
+    const [p,,q]=rim[Math.max(0,i-1)],[r,,s]=rim[Math.min(rim.length-1,i+1)];
+    const [offset,h]=roll[j-bevel-1],scale=offset/Math.hypot(r-p,s-q);
+    return [x+scale*(s-q),y+h,z-scale*(r-p)];
+  }).name='Vault cove';
+  tube(ceiling,umber,.011,rim.map(([x,y,z])=>[x,y+.017,z]),false,288);
   const reverse=points=>points.slice().reverse();
   const perimeter=[...escapeLobby.outline,...bulwark.slice(1,-1),
     ...conferenceLobby.outline,[2.971,11.51],[-2.971,11.51],...liftLobby.outline,
@@ -2208,7 +2255,7 @@ export function makeBridge(s,walnut){
     // including the tight turns round the two keypad posts.
     c.fillStyle='#b44c40';c.fillRect(-6,0,12,12);
     const border=[[-2.77,-.4],[2.77,-.4],...bulwark.slice(0,-1),...aftStarboard,
-      ...reverse(aftJoints).map(i=>aftSection(i,.61)),...liftLobby.outline,
+      ...reverse(aftJoints).map(i=>aftSection(i,aftDepth)),...liftLobby.outline,
       ...reverse(bulwark.slice(0,-1)).map(([x,z])=>[-x,z])];
     c.beginPath();
     for(const [x,z] of border)c.lineTo(x,z);
@@ -2361,13 +2408,23 @@ export function makeBridge(s,walnut){
     gradient(c,w,h,[[0,'#eafaff'],[.1,'#c9ebff'],[.34,'#a0d9ff83'],[1,'#90ccfd00']]);
   }),{transparent:true,depthWrite:false});
   wash.map.wrapT=T.ClampToEdgeWrapping;
-  function cove(g,w,bow=0){
+  // Trace the room-facing edge of each light or door header in bridge
+  // coordinates. These are the bottom edges of a single curved soffit.
+  function cove(g,w,bow=0,raised=false){
     const depth=u=>.052+bow*(1-(2*u-1)**2);
-    patch(g,wash,20,2,(u,v)=>[(u-.5)*w,2.343+.156*v,depth(u)]);
-    patch(g,light,20,2,(u,v)=>[(u-.5)*w,2.486+.014*v,depth(u)+.001]);
-    patch(g,hull,20,6,(u,v)=>[(u-.5)*w,2.5+.433*v,depth(u)+.027+.078*v*v]);
-    patch(g,edge,20,1,(u,v)=>[(u-.5)*w,2.5,depth(u)-.07+.098*v]);
+    if(!raised){
+      patch(g,wash,20,2,(u,v)=>[(u-.5)*w,2.343+.156*v,depth(u)]);
+      patch(g,light,20,2,(u,v)=>[(u-.5)*w,2.486+.014*v,depth(u)+.001]);
+      patch(g,edge,20,1,(u,v)=>[(u-.5)*w,2.5,depth(u)-.07+.098*v]);
+    }
+    g.updateMatrix();
+    return Array.from({length:21},(_,i)=>{
+      const u=i/20;
+      return new T.Vector3((u-.5)*w,raised?2.264:2.5,depth(u)+(raised?.101:.027))
+        .applyMatrix4(g.matrix).toArray();
+    });
   }
+  const portWall=[],starboardWall=[];
   const lockerHeight=1.491;
   const seam=mat(0x452d24,.82);
   const displayTop=.93,displayHeight=displayTop+lockerHeight/2,displayY=displayTop-displayHeight/2;
@@ -2401,7 +2458,11 @@ export function makeBridge(s,walnut){
           if(k!==1)box(row,keypadLight,width/2-.136,.026,.035,.045,.023,.003);
         }
       }
-      cove(g,w);
+      // The light finishes inside the rounded post. Stop its ceiling
+      // edge short of the higher, inward-projecting door header.
+      const run=cove(g,w).filter(([,,z])=>z<bulwark.at(-1)[1]-.27);
+      if(sign>0)starboardWall.push(...run);
+      else portWall.unshift(...run);
     }
   }
   const doorSkin=mat(0xbba58a,.66),sill=textile(0xac5550);
@@ -2473,7 +2534,7 @@ export function makeBridge(s,walnut){
       ...(base?[[.036,.107,.008,0],[.037,.125,.011,.007],
         [.04,.141,.013,.026],[.043,.148,.013,.11],
         [.049,.155,.014,.126],[.057,.168,.016,.137]]:[]),
-      [.092,base?.385:.283,.018,base?.105:0]];
+      [.092,base?.23:.283,.018,base?.133:0]];
     function contour(i,layer){
       const [side,rise,z,lip]=profile[layer];
       const outside=layer===profile.length-1;
@@ -2502,7 +2563,7 @@ export function makeBridge(s,walnut){
       const [x,y]=contour(Math.round(u*128),v?profile.length-1:0);
       return [x,y,-.165+bow*(1-(2*x/w)**2)];
     });
-    if(!base)cove(g,w,bow);
+    return cove(g,w,bow,!!base);
   }
   // Lay out the small light boxes in the direction of the principal door.
   // Clip the dividers at the polygon edges so even the oblique end panels
@@ -2553,11 +2614,11 @@ export function makeBridge(s,walnut){
     }
     padded(parent,outline.slice(start),top,false);
     padded(parent,outline,top,true);
-    portal(outline[0],outline.at(-1),base,bow);
     lobbyLights(outline,base+top-.006,openings.at(-1).index,across,deep,bow);
+    return portal(outline[0],outline.at(-1),base,bow);
   }
-  bay(readyLobby,0,-.213,4,3);
-  bay(escapeLobby,0,-.173,5,1);
+  const readyBrow=bay(readyLobby,0,-.213,4,3);
+  const escapeBrow=bay(escapeLobby,0,-.173,5,1);
   // Each bend in the emergency pod alcove divides the padded courses.
   // Carry the joint through the header, stopping below the ceiling trim.
   for(const i of escapeLobby.corners){
@@ -2566,8 +2627,8 @@ export function makeBridge(s,walnut){
     const joint=group(shell,x,0,z,Math.atan2(b-d,c-a));
     box(joint,seam,0,1.274,.006,.014,2.356,.017,.003).name='Pod divider';
   }
-  bay(liftLobby,aftRise,-.065,4,1);
-  bay(conferenceLobby,aftRise,-.112,5,3);
+  const liftBrow=bay(liftLobby,aftRise,-.065,4,1);
+  const conferenceBrow=bay(conferenceLobby,aftRise,-.112,5,3);
   const joint=forwardPort[2];
   keypad(group(shell,joint[0]+.162,0,joint[1]+.05,pi-bridgeYaw-pi/4),0,2.55);
   for(const side of [-1,1]){
@@ -2576,20 +2637,51 @@ export function makeBridge(s,walnut){
     const post=new T.Shape([...jamb,...(side>0?
       [[2.576,10.702],[3.129,10.728]]:[[-3.129,10.728],[-2.576,10.702]])]
       .map(([x,z])=>new T.Vector2(x,-z)));
-    const upright=extrude(shell,hull,post,2.923-aftRise,0,.017);
+    const upright=extrude(shell,hull,post,2.738-aftRise,0,.017);
     upright.rotation.x=-pi/2;upright.position.y=aftRise;
     keypad(group(g,0,.109,.018),0,1.928);
     // Return from the low locker cove to the raised lobby in a curve.
     const [endX,endZ]=bulwark.at(-1);
-    const haunch=group(shell,side*(endX-.01),0,endZ-.009,pi/2);
+    const haunch=group(shell,side*(endX-.045),0,endZ-.009,pi/2-side*.194);
     const elbow=new T.Shape();
     elbow.moveTo(-.034,0);elbow.lineTo(.19,0);elbow.lineTo(.19,2.26);
-    elbow.quadraticCurveTo(.19,2.514,.493,2.514);
-    elbow.lineTo(.493,2.949);elbow.lineTo(-.034,2.949);elbow.closePath();
-    extrude(haunch,hull,elbow,.213,-.109,.026).position.x=.022;
+    elbow.quadraticCurveTo(.19,2.51,.418,2.51);
+    elbow.lineTo(.418,2.739);elbow.lineTo(-.034,2.739);elbow.closePath();
+    extrude(haunch,hull,elbow,.089,-.0445,.017).position.x=.022;
     box(shell,hull,side*3.977,1.244,3.68,.139,2.496,.145,.049);
   }
-  const diffuser=bridgeVault(s,ceiling,{hull,casework,edge,umber,luminous,stars});
+  const aftBrow=reverse(aftJoints).map(i=>{
+    const [x,z]=aftSection(i,aftDepth);
+    return [x,aftRise+2.264,z-.046];
+  });
+  // The five lights share a shallow reveal. Roll its two outer corners
+  // down onto the pillars, leaving the angled glass visible below them.
+  const xEnd=aftBrow[0][0];
+  const lightLip=[[.055,-.047],[.015,-.047],[.007,-.046],[.002,-.041],[0,-.033],[0,0],[.001,.007]];
+  for(let i=1;i<aftBrow.length;i++){
+    const [x,y,z]=aftBrow[i-1],[a,,b]=aftBrow[i];
+    patch(ceiling,hull,76,lightLip.length-1,(u,v)=>{
+      const [d,h]=lightLip[Math.round(v*(lightLip.length-1))];
+      const px=x+u*(a-x),r=.175,t=Math.max(0,Math.abs(px)-xEnd+r);
+      const drop=r-Math.sqrt(Math.max(0,r*r-t*t));
+      return [px,y+h-drop*Math.max(0,-h/.047),z+(b-z)*u+d];
+    });
+  }
+  // Span the change of projection over both keypad faces. The opposite
+  // ends of each return share the door and station contours exactly.
+  function transition(a,b,side){
+    const [start,end]=side>0?aftJamb(side):reverse(aftJamb(side));
+    const dx=end[0]-start[0],dz=end[1]-start[1],f=side*.015/Math.hypot(dx,dz);
+    patch(ceiling,hull,14,16,(u,v)=>{
+      const p=a.map((x,k)=>x+(b[k]-x)*u),t=v*v*(3-2*v);
+      const x=start[0]+dx*u-f*dz,z=start[1]+dz*u+f*dx;
+      return [x+(p[0]-x)*t,p[1]-.268*(1-v)+.005,z+(p[2]-z)*t];
+    });
+  }
+  transition(conferenceBrow.at(-1),aftBrow[0],1);
+  transition(liftBrow[0],aftBrow.at(-1),-1);
+  const brow=[...escapeBrow,...starboardWall,...conferenceBrow,...aftBrow,...liftBrow,...portWall,...readyBrow];
+  const diffuser=bridgeVault(s,ceiling,{hull,casework,edge,umber,luminous,stars},brow);
   batch(shell);batch(ceiling);
   return {root,ceiling,lighting:value=>{
     diffuser.color.setScalar(value);
@@ -3547,7 +3639,8 @@ export function makeReadyRoom(T){
       float y=roomPoint.y;
       float rim=1.-max(dot(normalize(vViewPosition),normal),0.);
       outgoingLight*=.68+.32*smoothstep(0.,.52,min(abs(y),abs(2.927-y)));
-      if(roomPoint.z < -3.31 || roomPoint.x>3.4){
+      // Follow the common wall around the port ramp, as in onBridge().
+      if(roomPoint.z < ${threshold}+.713*max(0.,roomPoint.x-${bridgeX+.65})){
         vec2 local=roomPoint.xz-vec2(${bridgeOrigin[0]},${bridgeOrigin[2]});
         float port=abs(dot(local,vec2(${Math.cos(bridgeYaw)},${-Math.sin(bridgeYaw)})));
         float aft=dot(local,vec2(${Math.sin(bridgeYaw)},${Math.cos(bridgeYaw)}));
@@ -3560,6 +3653,9 @@ export function makeReadyRoom(T){
         outgoingLight+=stripLevel*diffuse*vec3(.92,.82,.56)*cove*exp(-9.*abs(aboveDeck-2.246));
         float landing=smoothstep(8.2,9.1,aft)*smoothstep(2.94,3.64,port);
         outgoingLight+=stripLevel*diffuse*vec3(.43,.38,.29)*landing*exp(-1.21*abs(y-2.68));
+        // Warm bounce from the diffuser on the inward roll of the vault.
+        float roll=smoothstep(2.54,2.85,y)*(1.-smoothstep(2.9,3.,y));
+        outgoingLight+=stripLevel*diffuse*vec3(.146,.112,.078)*roll;
         // Contact shadow underneath the counter and at the deck edge.
         outgoingLight*=1.-cove*(.43*exp(-15.*abs(aboveDeck-.804))+.36*exp(-10.*abs(aboveDeck)));
       }

@@ -6,7 +6,7 @@ import { bridgeX, officeFloor, wallByName } from '../picard/plan.mjs';
 import { panoramaRay } from '../picard/panorama.mjs';
 import { readyDoor, toOffice, toBridge, bridgeViews, bridgeSurveys, threshold, connectedPoint,
   bridgeFloor, ramp, aftRise, crossingTime, crossingPose, bridgeBearing, onBridge, onDeck,
-  forwardPort, rail, rampStart, railStart, wellFloor, wellWidth, aftSection, aftJoints, aftRoles, officerPose, wingPose, wingDepth, commandY, commandZ, aftArc, aftJamb,
+  forwardPort, rail, rampStart, railStart, wellFloor, wellWidth, aftSection, aftDepth, aftJoints, aftRoles, officerPose, wingPose, wingDepth, commandY, commandZ, aftArc, aftJamb,
   bulwark, readyLobby, escapeLobby, conferenceLobby, liftLobby, leafInset, viewerWidth, viewerDepth } from '../picard/bridge-plan.mjs';
 
 test('the shared doorway meets both floors and prevents walking through closed panels',()=>{
@@ -239,22 +239,25 @@ test('walking around the far side of the ready room keeps the bridge visible',()
   assert.ok(alongside>0);
 });
 
-test('the aft bank has five equally wide stations and two shorter returns toward the aisle',()=>{
+test('five equal monitor bays flare out to the two keypad pillars at the counter edge',()=>{
   assert.equal(new Set(aftRoles).size,5);
-  assert.equal(aftJoints.length,aftRoles.length+3);
-  for(const depth of [0,.018,.55,.61]){
-    const points=aftJoints.map(j=>aftSection(j,depth));
-    const spans=points.slice(1).map(([x,z],i)=>{
-      const [a,b]=points[i];
-      assert.ok(x>a);
-      return Math.hypot(x-a,z-b);
-    });
-    const [left,right]=[points[0],points.at(-1)];
-    assert.equal(left[0],-right[0]);
-    assert.equal(left[1],right[1]);
-    assert.ok(left[1]<points[1][1]&&right[1]<points.at(-2)[1]);
-    assert.ok(spans[0]<spans[1]&&spans.at(-1)<spans.at(-2));
-    for(const width of spans.slice(1,-1))assert.ok(Math.abs(width-spans[1])<1e-8);
+  assert.equal(aftJoints.length,aftRoles.length+1);
+  const back=aftJoints.map(j=>aftSection(j,0));
+  const front=aftJoints.map(j=>aftSection(j,aftDepth));
+  function span(points,i){
+    const [x,z]=points[i],[a,b]=points[i+1];
+    return Math.hypot(x-a,z-b);
+  }
+  for(let i=0;i<aftRoles.length;i++){
+    assert.ok(span(back,i)>.95&&Math.abs(span(back,i)-span(back,0))<1e-8);
+    assert.ok(front[i][0]<front[i+1][0]&&front[i][1]<back[i][1]);
+  }
+  for(const side of [-1,1]){
+    const index=side<0?0:4;
+    assert.ok(span(front,index)>1.2*span(back,index));
+    const end=side<0?0:-1;
+    assert.deepEqual(front.at(end),aftJamb(side).at(end));
+    assert.ok(Math.abs(front.at(end)[0])>Math.abs(back.at(end)[0]));
   }
 });
 
@@ -292,6 +295,56 @@ async function bridgeModel(){
   root.updateMatrixWorld(true);
   return {root,T};
 }
+
+test('the hood and keyboard frame each monitor, with inset glass at both ends',async()=>{
+  const {root,T}=await bridgeModel();
+  const parts=name=>root.getObjectsByProperty('name','Aft '+name);
+  const bounds=o=>new T.Box3().setFromBufferAttribute(o.geometry.attributes.position);
+  const monitors=parts('monitor'),hoods=parts('hood'),keys=parts('keyboard'),lights=parts('light');
+  for(const row of [monitors,hoods,keys,lights])assert.equal(row.length,5);
+  for(const [i,display] of monitors.entries()){
+    const monitor=bounds(display),hood=bounds(hoods[i]),keyboard=bounds(keys[i]),light=bounds(lights[i]);
+    assert.ok(hood.min.y>monitor.max.y&&light.min.y>hood.max.y);
+    assert.ok(keyboard.max.y<monitor.min.y);
+    assert.ok(hood.min.z<monitor.min.z-.44&&light.min.z<hood.min.z);
+    assert.ok(hoods[i].geometry.attributes.normal.getY(0)<-.72);
+    assert.ok(keys[i].geometry.attributes.normal.getY(0)>.8);
+  }
+  const returns=parts('return');
+  assert.equal(returns.length,2);
+  for(const pane of returns){
+    const normal=pane.geometry.attributes.normal,box=bounds(pane);
+    assert.ok(Math.sign(box.min.x)*normal.getX(0)<-.9&&normal.getZ(0)<0);
+    assert.ok(box.max.z-box.min.z>.53);
+  }
+});
+
+test('the cove sweeps from the wall lights up and inward to the diffuser on every side',async()=>{
+  const {root}=await bridgeModel();
+  const shape=root.getObjectByName('Vault cove').geometry;
+  const {position,normal}=shape.attributes;
+  const stride=shape.parameters.widthSegments+1;
+  let aft=false,port=false,starboard=false;
+  // Track each cross-section from the wall up to the first horizontal
+  // tangent. Reversing or folding a panel breaks the outward-facing normals.
+  for(let i=position.count-stride;i<position.count;i++){
+    const x=position.getX(i),z=position.getZ(i);
+    const low=position.getY(i);
+    if(z>10.5)aft=true;
+    if(x<-4.2)port=true;
+    if(x>4.2)starboard=true;
+    assert.ok(Math.abs(normal.getY(i))<.25);
+    let j=i;
+    while(j>=stride&&normal.getY(j)>-.99){
+      assert.ok(normal.getY(j)<0&&position.getY(j-stride)>position.getY(j));
+      j-=stride;
+    }
+    assert.ok(normal.getY(j)<=-.99);
+    assert.ok(position.getY(j)>low+.1);
+    assert.ok(Math.hypot(position.getX(j)-x,position.getZ(j)-z)>.21);
+  }
+  assert.ok(aft&&port&&starboard);
+});
 
 test('the carpet follows the walking height at the dividers, on both ramps and under command',async()=>{
   const {root,T}=await bridgeModel();

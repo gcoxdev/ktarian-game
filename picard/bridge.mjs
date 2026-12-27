@@ -1,4 +1,4 @@
-import { readyDoor, leafInset, viewerWidth, viewerDepth, bridgeOrigin, bridgeYaw, rampStart, railStart, rail, aftRise, aftJoints, aftSection, aftJamb, ramp, wellFloor, wellWidth, deckEdge, bulwark, forwardPort, readyLobby, escapeLobby, liftLobby, conferenceLobby, aftPort, aftStarboard } from './bridge-plan.mjs';
+import { readyDoor, leafInset, viewerWidth, viewerDepth, bridgeOrigin, bridgeYaw, rampStart, railStart, rail, aftRise, aftDepth, aftJoints, aftSection, aftJamb, ramp, wellFloor, wellWidth, deckEdge, bulwark, forwardPort, readyLobby, escapeLobby, liftLobby, conferenceLobby, aftPort, aftStarboard } from './bridge-plan.mjs';
 import { buildStations } from './stations.mjs';
 import { bridgeDisplays, deckLabel } from './displays.mjs';
 import { bridgeVault, viewerCrown } from './vault.mjs';
@@ -34,7 +34,7 @@ export function makeBridge(s,walnut){
     // including the tight turns round the two keypad posts.
     c.fillStyle='#b44c40';c.fillRect(-6,0,12,12);
     const border=[[-2.77,-.4],[2.77,-.4],...bulwark.slice(0,-1),...aftStarboard,
-      ...reverse(aftJoints).map(i=>aftSection(i,.61)),...liftLobby.outline,
+      ...reverse(aftJoints).map(i=>aftSection(i,aftDepth)),...liftLobby.outline,
       ...reverse(bulwark.slice(0,-1)).map(([x,z])=>[-x,z])];
     c.beginPath();
     for(const [x,z] of border)c.lineTo(x,z);
@@ -187,13 +187,23 @@ export function makeBridge(s,walnut){
     gradient(c,w,h,[[0,'#eafaff'],[.1,'#c9ebff'],[.34,'#a0d9ff83'],[1,'#90ccfd00']]);
   }),{transparent:true,depthWrite:false});
   wash.map.wrapT=T.ClampToEdgeWrapping;
-  function cove(g,w,bow=0){
+  // Trace the room-facing edge of each light or door header in bridge
+  // coordinates. These are the bottom edges of a single curved soffit.
+  function cove(g,w,bow=0,raised=false){
     const depth=u=>.052+bow*(1-(2*u-1)**2);
-    patch(g,wash,20,2,(u,v)=>[(u-.5)*w,2.343+.156*v,depth(u)]);
-    patch(g,light,20,2,(u,v)=>[(u-.5)*w,2.486+.014*v,depth(u)+.001]);
-    patch(g,hull,20,6,(u,v)=>[(u-.5)*w,2.5+.433*v,depth(u)+.027+.078*v*v]);
-    patch(g,edge,20,1,(u,v)=>[(u-.5)*w,2.5,depth(u)-.07+.098*v]);
+    if(!raised){
+      patch(g,wash,20,2,(u,v)=>[(u-.5)*w,2.343+.156*v,depth(u)]);
+      patch(g,light,20,2,(u,v)=>[(u-.5)*w,2.486+.014*v,depth(u)+.001]);
+      patch(g,edge,20,1,(u,v)=>[(u-.5)*w,2.5,depth(u)-.07+.098*v]);
+    }
+    g.updateMatrix();
+    return Array.from({length:21},(_,i)=>{
+      const u=i/20;
+      return new T.Vector3((u-.5)*w,raised?2.264:2.5,depth(u)+(raised?.101:.027))
+        .applyMatrix4(g.matrix).toArray();
+    });
   }
+  const portWall=[],starboardWall=[];
   const lockerHeight=1.491;
   const seam=mat(0x452d24,.82);
   const displayTop=.93,displayHeight=displayTop+lockerHeight/2,displayY=displayTop-displayHeight/2;
@@ -227,7 +237,11 @@ export function makeBridge(s,walnut){
           if(k!==1)box(row,keypadLight,width/2-.136,.026,.035,.045,.023,.003);
         }
       }
-      cove(g,w);
+      // The light finishes inside the rounded post. Stop its ceiling
+      // edge short of the higher, inward-projecting door header.
+      const run=cove(g,w).filter(([,,z])=>z<bulwark.at(-1)[1]-.27);
+      if(sign>0)starboardWall.push(...run);
+      else portWall.unshift(...run);
     }
   }
   const doorSkin=mat(0xbba58a,.66),sill=textile(0xac5550);
@@ -299,7 +313,7 @@ export function makeBridge(s,walnut){
       ...(base?[[.036,.107,.008,0],[.037,.125,.011,.007],
         [.04,.141,.013,.026],[.043,.148,.013,.11],
         [.049,.155,.014,.126],[.057,.168,.016,.137]]:[]),
-      [.092,base?.385:.283,.018,base?.105:0]];
+      [.092,base?.23:.283,.018,base?.133:0]];
     function contour(i,layer){
       const [side,rise,z,lip]=profile[layer];
       const outside=layer===profile.length-1;
@@ -328,7 +342,7 @@ export function makeBridge(s,walnut){
       const [x,y]=contour(Math.round(u*128),v?profile.length-1:0);
       return [x,y,-.165+bow*(1-(2*x/w)**2)];
     });
-    if(!base)cove(g,w,bow);
+    return cove(g,w,bow,!!base);
   }
   // Lay out the small light boxes in the direction of the principal door.
   // Clip the dividers at the polygon edges so even the oblique end panels
@@ -379,11 +393,11 @@ export function makeBridge(s,walnut){
     }
     padded(parent,outline.slice(start),top,false);
     padded(parent,outline,top,true);
-    portal(outline[0],outline.at(-1),base,bow);
     lobbyLights(outline,base+top-.006,openings.at(-1).index,across,deep,bow);
+    return portal(outline[0],outline.at(-1),base,bow);
   }
-  bay(readyLobby,0,-.213,4,3);
-  bay(escapeLobby,0,-.173,5,1);
+  const readyBrow=bay(readyLobby,0,-.213,4,3);
+  const escapeBrow=bay(escapeLobby,0,-.173,5,1);
   // Each bend in the emergency pod alcove divides the padded courses.
   // Carry the joint through the header, stopping below the ceiling trim.
   for(const i of escapeLobby.corners){
@@ -392,8 +406,8 @@ export function makeBridge(s,walnut){
     const joint=group(shell,x,0,z,Math.atan2(b-d,c-a));
     box(joint,seam,0,1.274,.006,.014,2.356,.017,.003).name='Pod divider';
   }
-  bay(liftLobby,aftRise,-.065,4,1);
-  bay(conferenceLobby,aftRise,-.112,5,3);
+  const liftBrow=bay(liftLobby,aftRise,-.065,4,1);
+  const conferenceBrow=bay(conferenceLobby,aftRise,-.112,5,3);
   const joint=forwardPort[2];
   keypad(group(shell,joint[0]+.162,0,joint[1]+.05,pi-bridgeYaw-pi/4),0,2.55);
   for(const side of [-1,1]){
@@ -402,20 +416,51 @@ export function makeBridge(s,walnut){
     const post=new T.Shape([...jamb,...(side>0?
       [[2.576,10.702],[3.129,10.728]]:[[-3.129,10.728],[-2.576,10.702]])]
       .map(([x,z])=>new T.Vector2(x,-z)));
-    const upright=extrude(shell,hull,post,2.923-aftRise,0,.017);
+    const upright=extrude(shell,hull,post,2.738-aftRise,0,.017);
     upright.rotation.x=-pi/2;upright.position.y=aftRise;
     keypad(group(g,0,.109,.018),0,1.928);
     // Return from the low locker cove to the raised lobby in a curve.
     const [endX,endZ]=bulwark.at(-1);
-    const haunch=group(shell,side*(endX-.01),0,endZ-.009,pi/2);
+    const haunch=group(shell,side*(endX-.045),0,endZ-.009,pi/2-side*.194);
     const elbow=new T.Shape();
     elbow.moveTo(-.034,0);elbow.lineTo(.19,0);elbow.lineTo(.19,2.26);
-    elbow.quadraticCurveTo(.19,2.514,.493,2.514);
-    elbow.lineTo(.493,2.949);elbow.lineTo(-.034,2.949);elbow.closePath();
-    extrude(haunch,hull,elbow,.213,-.109,.026).position.x=.022;
+    elbow.quadraticCurveTo(.19,2.51,.418,2.51);
+    elbow.lineTo(.418,2.739);elbow.lineTo(-.034,2.739);elbow.closePath();
+    extrude(haunch,hull,elbow,.089,-.0445,.017).position.x=.022;
     box(shell,hull,side*3.977,1.244,3.68,.139,2.496,.145,.049);
   }
-  const diffuser=bridgeVault(s,ceiling,{hull,casework,edge,umber,luminous,stars});
+  const aftBrow=reverse(aftJoints).map(i=>{
+    const [x,z]=aftSection(i,aftDepth);
+    return [x,aftRise+2.264,z-.046];
+  });
+  // The five lights share a shallow reveal. Roll its two outer corners
+  // down onto the pillars, leaving the angled glass visible below them.
+  const xEnd=aftBrow[0][0];
+  const lightLip=[[.055,-.047],[.015,-.047],[.007,-.046],[.002,-.041],[0,-.033],[0,0],[.001,.007]];
+  for(let i=1;i<aftBrow.length;i++){
+    const [x,y,z]=aftBrow[i-1],[a,,b]=aftBrow[i];
+    patch(ceiling,hull,76,lightLip.length-1,(u,v)=>{
+      const [d,h]=lightLip[Math.round(v*(lightLip.length-1))];
+      const px=x+u*(a-x),r=.175,t=Math.max(0,Math.abs(px)-xEnd+r);
+      const drop=r-Math.sqrt(Math.max(0,r*r-t*t));
+      return [px,y+h-drop*Math.max(0,-h/.047),z+(b-z)*u+d];
+    });
+  }
+  // Span the change of projection over both keypad faces. The opposite
+  // ends of each return share the door and station contours exactly.
+  function transition(a,b,side){
+    const [start,end]=side>0?aftJamb(side):reverse(aftJamb(side));
+    const dx=end[0]-start[0],dz=end[1]-start[1],f=side*.015/Math.hypot(dx,dz);
+    patch(ceiling,hull,14,16,(u,v)=>{
+      const p=a.map((x,k)=>x+(b[k]-x)*u),t=v*v*(3-2*v);
+      const x=start[0]+dx*u-f*dz,z=start[1]+dz*u+f*dx;
+      return [x+(p[0]-x)*t,p[1]-.268*(1-v)+.005,z+(p[2]-z)*t];
+    });
+  }
+  transition(conferenceBrow.at(-1),aftBrow[0],1);
+  transition(liftBrow[0],aftBrow.at(-1),-1);
+  const brow=[...escapeBrow,...starboardWall,...conferenceBrow,...aftBrow,...liftBrow,...portWall,...readyBrow];
+  const diffuser=bridgeVault(s,ceiling,{hull,casework,edge,umber,luminous,stars},brow);
   batch(shell);batch(ceiling);
   return {root,ceiling,lighting:value=>{
     diffuser.color.setScalar(value);

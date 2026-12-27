@@ -137,27 +137,32 @@ export function deckEdge(z){
   const [x,a]=bulwark[i-1],[u,b]=bulwark[i];
   return x+(u-x)*(z-a)/(b-a);
 }
-// Each of the five desks takes a chord of the rear wall. The short end
-// screens return towards the door posts, leaving a wedge of glass below.
-export const aftArc={radius:7.55,centre:3.708,angle:.303};
+// The five displays follow equal chords. At each end the angled return
+// joins the last monitor to the doorway, bounding both the hood and desk.
+export const aftArc={radius:7.55,centre:3.708,angle:.321};
+export const aftJoints=[-2.5,-1.5,-.5,.5,1.5,2.5];
+export const aftRoles=['SCIENCE I','SCIENCE II','MISSION OPS','ENVIRONMENT','ENGINEERING'];
+export const aftDepth=.61;
+const pillar=[2.55,10.168];
 // The posts look down the radius of the aft wall. Each face ends
 // at the corresponding lobby opening and has an inward angled return.
 export function aftJamb(side){
   const end=side<0?aftPort.at(-1):aftStarboard.at(-1);
-  const inner=[side*2.55,10.168];
+  const inner=[side*pillar[0],pillar[1]];
   return side<0?[inner,end]:[end,inner];
 }
-export const aftJoints=[-3,-2.5,-1.5,-.5,.5,1.5,2.5,3];
-export const aftRoles=['SCIENCE I','SCIENCE II','MISSION OPS','ENVIRONMENT','ENGINEERING'];
 export function aftSection(bay,depth){
   const {radius,centre,angle}=aftArc;
-  const a=angle*Math.min(1,Math.abs(bay)/2.5),r=radius-depth;
-  const end=Math.max(0,2*(Math.abs(bay)-2.5));
-  return [Math.sign(bay)*(r*Math.sin(a)*(1-end)+(2.604-.029*depth)*end),
-    (centre+r*Math.cos(a))*(1-end)+(10.49-.512*depth)*end];
+  const a=angle*bay/2.5;
+  if(Math.abs(bay)===2.5){
+    const t=depth/aftDepth;
+    return [(1-t)*radius*Math.sin(a)+t*Math.sign(bay)*pillar[0],
+      (1-t)*(centre+radius*Math.cos(a))+t*pillar[1]];
+  }
+  return [(radius-depth)*Math.sin(a),centre+(radius-depth)*Math.cos(a)];
 }
 const reverse=points=>points.slice().reverse();
-const aftLimit=reverse(aftJoints).map(bay=>aftSection(bay,.68));
+const aftLimit=reverse(aftJoints).map(bay=>aftSection(bay,aftDepth));
 const boundary=[[-2.79,.68],[2.79,.68],...escapeLobby.walk,...bulwark.slice(1,-1),
   ...conferenceLobby.walk,...aftLimit,...liftLobby.walk,...reverse(bulwark.slice(1,-1)).map(([x,z])=>[-x,z]),...readyLobby.walk];
 const inset=offsetPath(boundary,.165);

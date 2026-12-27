@@ -1,4 +1,4 @@
-import { commandY, commandZ, officerPose, wingPose, wingDepth, rail, aftRise, ramp, wellFloor, aftJoints, aftSection } from './bridge-plan.mjs';
+import { commandY, commandZ, officerPose, wingPose, wingDepth, rail, aftRise, aftDepth, ramp, wellFloor, aftJoints, aftSection } from './bridge-plan.mjs';
 
 // All stations face toward -Z except the aft workstations. Build them in
 // bridge space so the same objects work in the forward and reverse views.
@@ -355,42 +355,51 @@ function commandWing(s,desk,side,materials,displays){
   box(arm,leather,0,.61,.218,.104,.134,.469,.05).name='Jump seat arm';
 }
 
-// At the rear the five desks are almost straight across, with a short
-// return towards the aisle on either end. Sample all depths from the same
-// joints so that the screen, sloped keyboard and fascia meet edge to edge.
+// Five workstations share a curved light. The glass on each end wall
+// runs behind the sloping keyboard below and the flared hood above.
 function buildAftStations(s,root,{porcelain,seal,umber,luminous,hull},panels){
   const {group,box,mat,patch,rod,pi}=s;
   const joint=mat(0x59453b,.76),lip=mat(0x27212b,.38);
   const trim=mat(0xe9d9b9,.58),mark=mat(0x91816e,.59);
+  const hoodDepth=.533,fold=2.074;
+  for(const side of [-1,1]){
+    function glass(material,start,end,low,high,offset){
+      return patch(root,material,1,1,(u,v)=>{
+        const d=start+(end-start)*(side>0?1-u:u);
+        const [x,z]=aftSection(side*2.5,d);
+        return [x-side*offset,aftRise+low+(high-low)*v,z];
+      });
+    }
+    glass(seal,0,aftDepth,0,2.302,0);
+    glass(panels.wings[side<0?1:0],.032,aftDepth-.073,1.073,1.675,.003).name='Aft return';
+  }
   function bay(left,right,index){
-    const wing=left===aftJoints[0]||right===aftJoints.at(-1);
-    const screen=wing?panels.wings[left<0?1:0]:panels.displays[index];
     function point(t,d,y){
       const [a,b]=aftSection(left,d),[x,z]=aftSection(right,d);
       return [x+(a-x)*t,aftRise+y,z+(b-z)*t];
     }
     function face(m,d0,y0,d1,y1,inset=0){
-      patch(root,m,4,2,(u,v)=>point(inset+u*(1-2*inset),d0+(d1-d0)*v,y0+(y1-y0)*v));
+      return patch(root,m,8,4,(u,v)=>point(inset+u*(1-2*inset),d0+(d1-d0)*v,y0+(y1-y0)*v));
     }
     face(seal,0,0,0,2.497);
     face(seal,.55,0,.55,.814);
-    face(lip,.55,.805,.61,.805);
-    face(lip,.61,.805,.61,.848);
-    face(seal,.61,.848,.014,1.078);
+    face(lip,.55,.805,aftDepth,.805);
+    face(lip,aftDepth,.805,aftDepth,.848);
+    face(seal,aftDepth,.848,.014,1.078);
     face(seal,.014,1.078,.014,1.703);
-    face(screen,.018,1.091,.018,1.675,wing?.035:.023);
-    face(wing?panels.status:panels.keyboards[index],.591,.86,.045,1.071,.032);
-    face(umber,.018,1.7,.396,2.183);
-    face(porcelain,.022,1.702,.4,2.183,.003);
-    face(trim,.4,2.183,.457,2.227);
+    face(panels.displays[index],.018,1.091,.018,1.675,.022).name='Aft monitor';
+    face(panels.keyboards[index],.591,.86,.045,1.071,.029).name='Aft keyboard';
     face(trim,.018,1.687,.028,1.695,.163);
-    face(luminous,.457,2.227,.504,2.288,.003);
-    face(trim,.504,2.288,.547,2.307);
-    face(hull,.547,2.307,.637,2.481);
-    if(wing){
-      face(porcelain,.561,.043,.561,.802,.009);
-      return;
-    }
+    // Kick out over the glass, fold upright into a short white fascia,
+    // then turn the diffuser down towards the keyboard.
+    face(joint,.018,1.704,hoodDepth-.004,fold+.001);
+    face(porcelain,.022,1.702,hoodDepth,fold,.003).name='Aft hood';
+    face(joint,hoodDepth-.004,fold,.531,2.202);
+    face(trim,hoodDepth,fold,.535,2.202,.003);
+    face(joint,.535,2.202,aftDepth,2.22);
+    face(luminous,.536,2.199,aftDepth,2.217,.002).name='Aft light';
+    face(hull,aftDepth,2.217,aftDepth,2.276);
+    face(trim,.538,2.09,.538,2.101,.458);
     // The centre insert stands proud of the two narrow, full-height ends.
     // Its two padded panels meet over a separate dark toe kick.
     const [a,,b]=point(0,.554,0),[x,,z]=point(1,.554,0);
@@ -404,7 +413,9 @@ function buildAftStations(s,root,{porcelain,seal,umber,luminous,hull},panels){
       box(cabinet,porcelain,0,.257+j*.367,.011,width*.514,.362,.059,.014);
 
     // Engraved access cover, recessed latch and small inspection window.
-    function hatch(u,v,offset=0){return point(u,.026+.378*v+offset,1.702+.481*v)}
+    function hatch(u,v,offset=0){
+      return point(u,.022+(hoodDepth-.022)*v,1.699+(fold-1.702)*v-offset);
+    }
     function line(points,r=.0016){
       for(let i=1;i<points.length;i++)rod(root,mark,r,hatch(...points[i-1]),hatch(...points[i]));
     }
@@ -418,5 +429,5 @@ function buildAftStations(s,root,{porcelain,seal,umber,luminous,hull},panels){
       patch(root,m,1,1,(u,v)=>hatch(x0+(x1-x0)*u,y0+(y1-y0)*v,offset));
     }
   }
-  for(let i=1;i<aftJoints.length;i++)bay(aftJoints[i-1],aftJoints[i],i-2);
+  for(let i=1;i<aftJoints.length;i++)bay(aftJoints[i-1],aftJoints[i],i-1);
 }
